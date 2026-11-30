@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      3.9.9.6
+// @version      3.9.9.7
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -4360,9 +4360,15 @@ const globalStyles = addCss(`
         .vp-pals[data-look="neon"] .vp-pal-miku { filter: drop-shadow(0 0 1.5px rgba(120, 255, 245, .9)) drop-shadow(0 0 10px rgba(57, 197, 187, .55)); }
         .vp-pals[data-look="neon"] .vp-pal-teto { filter: drop-shadow(0 0 1.5px rgba(255, 150, 170, .9)) drop-shadow(0 0 10px rgba(255, 77, 109, .55)); }
         .vp-pals[data-look="dim"] .vp-pal { filter: brightness(.82) saturate(.85) contrast(1.05) drop-shadow(0 10px 28px rgba(0, 0, 0, .65)); }
-        .vp-pals-phone { -webkit-mask-image: linear-gradient(to top, transparent calc(var(--vp-pal-nav, 0px) - 6px), #000 calc(var(--vp-pal-nav, 0px) + 20px));
-            mask-image: linear-gradient(to top, transparent calc(var(--vp-pal-nav, 0px) - 6px), #000 calc(var(--vp-pal-nav, 0px) + 20px)); }
+        .vp-pals-phone { --vp-pal-fade: linear-gradient(to top, transparent calc(var(--vp-pal-nav, 0px) - 6px), #000 calc(var(--vp-pal-nav, 0px) + 20px)); --vp-pal-fade-l: var(--vp-pal-fade); --vp-pal-fade-r: var(--vp-pal-fade);
+            -webkit-mask: var(--vp-pal-fade-l) left top / 50.5% 100% no-repeat, var(--vp-pal-fade-r) right top / 50.5% 100% no-repeat;
+            mask: var(--vp-pal-fade-l) left top / 50.5% 100% no-repeat, var(--vp-pal-fade-r) right top / 50.5% 100% no-repeat; }
+        .vp-pals-phone:has(> .vp-pal-teto.vp-pal-full) { --vp-pal-fade-l: linear-gradient(#000, #000); }
+        .vp-pals-phone:has(> .vp-pal-miku.vp-pal-full) { --vp-pal-fade-r: linear-gradient(#000, #000); }
         .vp-pals-phone .vp-pal { bottom: calc(var(--vp-pal-nav, 0px) - 4px); }
+        .vp-pal-miku.vp-pal-full { transform: translate(calc((100% - 140px) * var(--vp-pal-mx, 0)), calc((100% - 140px) * var(--vp-pal-my, 0))); }
+        .vp-pal-teto.vp-pal-full { transform: scaleX(-1) translate(calc((100% - 140px) * var(--vp-pal-mx, 0)), calc((100% - 140px) * var(--vp-pal-my, 0))); }
+        .vp-pals-phone .vp-pal.vp-pal-full { bottom: calc(var(--vp-pal-nav, 0px) - 1px); }
         html:is(.vp-pals-r, .vp-on-event) { scrollbar-width: none !important; scrollbar-gutter: auto !important; }
         html:is(.vp-pals-r, .vp-on-event)::-webkit-scrollbar { display: none !important; }
         @keyframes vpPalIn { from { translate: 0 60%; opacity: 0; } }
@@ -6387,16 +6393,18 @@ miku: { key: 'palMiku', skinKey: 'palSkinMiku', skins: {
 old: { file: 'miku.webp', r: 800 / 790, dx: '6%', cache: 'pal-miku@8' },
 new: { file: 'miku2.webp', r: 675 / 728, dx: '6%', k: 723 / 675, cache: 'pal-miku-2@3' },
 hall: { file: 'miku-hall-b.webp', r: 1086 / 1274, dx: '6%', k: 1214 / 1086, flip: true, tuck: 88, cache: 'pal-miku-hall@10' },
-hall2: { file: 'miku-hall2.webp', r: 1000 / 1336, dx: '0%', k: 1048 / 1000, cache: 'pal-miku-hall2@1' }
+hall2: { file: 'miku-hall2.webp', r: 1000 / 1336, dx: '0%', k: 1048 / 1000, cache: 'pal-miku-hall2@1' },
+bone: { file: 'miku-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 640, 48 / 996], cache: 'pal-miku-bone@2' }
 } },
 teto: { key: 'palTeto', skinKey: 'palSkinTeto', skins: {
 old: { file: 'teto.webp', r: 776 / 734, dx: '6%', cache: 'pal-teto@8' },
 new: { file: 'teto2.webp', r: 675 / 565, dx: '0%', k: 723 / 675, cache: 'pal-teto-2@3' },
 hall: { file: 'teto-hall-b.webp', r: 1067 / 1144, dx: '0%', k: 1195 / 1067, noflip: true, tuck: 70, cache: 'pal-teto-hall@10' },
-hall2: { file: 'teto-hall2.webp', r: 951 / 1284, dx: '0%', k: 999 / 951, cache: 'pal-teto-hall2@1' }
+hall2: { file: 'teto-hall2.webp', r: 951 / 1284, dx: '0%', k: 999 / 951, cache: 'pal-teto-hall2@1' },
+bone: { file: 'teto-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 606, 48 / 996], cache: 'pal-teto-bone@2' }
 } }
 };
-const PAL_SKINS = [['old', 'Прыгает'], ['new', 'Кивает'], ['hall', 'Хеллоуин'], ['hall2', 'Хеллоуин v2']];
+const PAL_SKINS = [['old', 'Прыгает'], ['new', 'Кивает'], ['hall', 'Хеллоуин'], ['hall2', 'Хеллоуин v2'], ['bone', 'Косточка']];
 const palSkin = id => { const v = GM_getValue(PALS[id].skinKey, setting('palSkin')); return PALS[id].skins[v] ? v : 'old'; };
 const palCfg = id => PALS[id].skins[palSkin(id)];
 const PAL_LOOKS = [
@@ -6414,7 +6422,7 @@ r.onerror = () => no(r.error);
 }
 function palFetch(url) {
 return new Promise((ok, no) => GM_xmlhttpRequest({
-method: 'GET', url, responseType: 'blob', timeout: 60000,
+method: 'GET', url, responseType: 'blob', timeout: 240000,
 onload: r => r.status === 200 && r.response && r.response.size > 1000 ? ok(new Blob([r.response], { type: 'image/webp' })) : no(new Error('персонаж: ' + r.status)),
 onerror: no, ontimeout: no
 }));
@@ -6459,6 +6467,8 @@ img.style.setProperty('--vp-pal-k', palCfg(id).k || 1);
 img.classList.toggle('vp-pal-flip', !!palCfg(id).flip);
 img.classList.toggle('vp-pal-noflip', !!palCfg(id).noflip);
 img.classList.toggle('vp-pal-tuck', !!palCfg(id).tuck);
+img.classList.toggle('vp-pal-full', !!palCfg(id).full);
+(palCfg(id).full || []).forEach((v, i) => img.style.setProperty(i ? '--vp-pal-my' : '--vp-pal-mx', v));
 if (palCfg(id).tuck) img.style.setProperty('--vp-pal-tuck-k', palCfg(id).tuckK || (id === 'miku' ? 0.193 : 0.154));
 palsBox.appendChild(img);
 fresh = true;
@@ -6713,8 +6723,9 @@ addCss(`
         .vp-sm .vp-rcards > .vp-sec-title:first-child { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border-color, rgba(255, 255, 255, .1)); }
         .vp-sm .vp-pick-grid { gap: 8px; }
         .vp-sm .vp-sub .vp-pick-grid { gap: 8px; }
-        .vp-sm .vp-pick-grid.vp-pick-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; grid-auto-flow: row !important; }
-        .vp-sm .vp-pick-grid.vp-pick-grid-4 .nick-style-option { padding: 8px 6px !important; gap: 6px !important; justify-content: center; }
+        .vp-sm .vp-pick-grid.vp-pick-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-flow: row !important; }
+        .vp-sm .vp-pick-grid.vp-pick-grid-3 .nick-style-option { padding: 8px 6px !important; gap: 6px !important; justify-content: center; }
+        @media (max-width: 600px) { .vp-sm .vp-pick-grid.vp-pick-grid-3 .vp-menu-icon { display: none !important; } }
         .vp-sm .vp-pick-grid .nick-style-option { border: 1px solid var(--border-color, rgba(255, 255, 255, .12)) !important; border-radius: 12px !important; background: color-mix(in srgb, var(--text-primary, #fff) 4%, transparent); }
         .vp-sm .vp-pick-grid .nick-style-option.vp-active { border-color: var(--vp-accent, #0080ff) !important; }
         .vp-sm .toggle-switch:not(.active):not(.vp-tri) { background: color-mix(in srgb, var(--text-primary, #fff) 22%, transparent) !important; }
@@ -6842,7 +6853,7 @@ else for (const label of tab.items) {
 body.appendChild(settingItem(label, redraw, id === 'bg' || id === 'nick' || id === 'pals' ? redraw : null));
 if (id === 'pals' && (label === 'Мику справа' || label === 'Тето слева')) {      
 const pid = label === 'Мику справа' ? 'miku' : 'teto', skins = document.createElement('div');
-skins.className = 'vp-pick-grid vp-pick-grid-4' + (palsOn && GM_getValue(PALS[pid].key, true) ? '' : ' vp-dim');
+skins.className = 'vp-pick-grid vp-pick-grid-3' + (palsOn && GM_getValue(PALS[pid].key, true) ? '' : ' vp-dim');
 const skin = palSkin(pid);
 PAL_SKINS.forEach(([key, name]) => {
 const icon = document.createElement('div');
@@ -9544,6 +9555,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['3.9.9.7', '30 ноября 2026', [
+['Мику и Тето', 'Новая анимация «Косточка», названия анимаций видно целиком', [
+'Новая анимация «Косточка»: в полный рост, с ушками, подбрасывают косточку',
+'Кнопки выбора анимации стали шире — на телефоне названия больше не обрезаются'
+]]
+]],
 ['3.9.9.6', '28 ноября 2026', [
 ['Баннер', 'Видео видно на любом устройстве, двигается вверх-вниз, картинка под ним не просвечивает', [
 'Видео своего баннера показывается и в другом браузере, где стоит ИТД X',
