@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      3.9.9.7
+// @version      3.9.9.8
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -6047,6 +6047,7 @@ if (look.v && /^\d{1,3}$/.test(o.o || '')) look.o = Math.max(0, Math.min(100, +o
 if (/^[0-4][0-9a-f]{32}$/.test(o.a || '')) look.a = o.a;
 if (BANNER_VIDEO_RE.test(o.va || '')) look.va = o.va;
 if (VER_RE.test(o.ver || '')) look.ver = o.ver;
+if (VER_RE.test(o.mv || '')) look.mv = o.mv;
 if (/^\d{5,6}$/.test(o.t || '')) look.t = +o.t;
 return look;
 }
@@ -6129,7 +6130,7 @@ if (b === 'custom') ({ ref: img = '', vid: bv = '' } = await customBgCdn().then(
 const localV = bannerVideoOwn();
 const ownV = localV || (String(GM_getValue(acctKey('vp_banner_video'), '')).startsWith('~') ? '' : srvV);
 const ownPos = localV ? bannerVideoPos() : srvO;
-let text = `ITDXL1 n=${currentStyle} b=${b === 'custom' && !img ? '-' : b} g=${nickGlowEnabled ? 1 : 0}${avatarGlowEnabled ? 1 : 0}` + (img ? ' i=' + img : '') + (img && bv ? ' bv=' + bv : '') + (ownV ? ' v=' + ownV + (ownPos !== 50 ? ' o=' + ownPos : '') : '') + (ownAva ? ' a=' + ownAva : '') + (ownVid ? ' va=' + ownVid : '') + (myVerifyState() === 'approved' ? '' : await lookVer().then(x => x ? ' vx=' + x : '')) + ' t=' + day;
+let text = `ITDXL1 n=${currentStyle} b=${b === 'custom' && !img ? '-' : b} g=${nickGlowEnabled ? 1 : 0}${avatarGlowEnabled ? 1 : 0}` + (img ? ' i=' + img : '') + (img && bv ? ' bv=' + bv : '') + (ownV ? ' v=' + ownV + (ownPos !== 50 ? ' o=' + ownPos : '') : '') + (ownAva ? ' a=' + ownAva : '') + (ownVid ? ' va=' + ownVid : '') + (myVerifyState() === 'approved' ? '' : await lookVer().then(x => x ? ' vx=' + x : '')) + ' mv=' + MSG_MIN_VER + ' t=' + day;
 for (const k of ['va', 'bv', 'o', 'v', 'a']) { if (sealText(text).length <= 990) break; text = text.split(' ').filter(t => !t.startsWith(k + '=')).join(' '); }
 if (text === lookSent) return;
 const findMine = list => list.find(c => c.author && c.author.id === myId && LOOK_RE.test(openText(c.content)));
@@ -9555,6 +9556,19 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['3.9.9.8', '2 декабря 2026', [
+['Посты', 'Пост можно отправить в личку ИТД X прямо из окна «Поделиться»', [
+'В окне «Поделиться» появился блок «Личка ИТД X»: выбери людей, при желании допиши пару слов — и пост уйдёт им в личку ссылкой',
+'Люди идут одной строкой, которую можно листать вбок; недавние собеседники — первыми, поиск окна находит и их',
+'Крестик в окне «Поделиться» снова закрывает окно'
+]],
+['Сообщения', 'Ссылки на посты и профили ИТД в личке показываются карточками', [
+'Ссылка на пост — карточка с автором, текстом, картинкой или альбомом, опросом и счётчиками; ссылка на профиль — карточка с именем и описанием',
+'Репосты показываются вместе с оригиналом; видео играет прямо в карточке тем же плеером, что и в постах, играет только одно видео, а при выходе из сообщений оно встаёт на паузу',
+'Ссылки вида итд.com, xn--d1ah4a.com и с www тоже распознаются',
+'Переписка с теми, у кого версия ИТД X ниже 3.9.9.8, закрыта: в чате написано почему, пока человек не обновится'
+]]
+]],
 ['3.9.9.7', '30 ноября 2026', [
 ['Мику и Тето', 'Новая анимация «Косточка», названия анимаций видно целиком', [
 'Новая анимация «Косточка»: в полный рост, с ушками, подбрасывают косточку',
@@ -13332,7 +13346,14 @@ addCss(`
             html.vp-light .vp-sp-switch > button.vp-on { background: rgba(0, 0, 0, .1); }
             `);
 }
-const MSG_MAX = 990, MSG_TEXT_MAX = 500;
+const MSG_MAX = 990, MSG_TEXT_MAX = 500, MSG_MIN_VER = '3.9.9.8';
+function msgPeerOld(login, uid) {
+if (!login || uid === OWNER_ID || uid === msgMyId()) return false;
+const info = verifiedInfo(login), look = info && info.look;
+if (!look) return false;
+return !(look.mv && verCmp(look.mv, MSG_MIN_VER) >= 0);
+}
+const msgOldUid = uid => { const k = msgNet.keys.get(uid); return !!k && msgPeerOld(k.login, uid); };
 const MSG_IMG_EXT = ['png', 'jpg', 'jpeg', 'gif', 'webp'];
 const MSG_IMG_RE = /\/images\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(\w+)(?:[?#]|$)/i;
 const msgImgUrl = img => `https://cdn.xn--d1ah4a.com/images/${img.id}.${MSG_IMG_EXT[img.ext] || 'png'}`;
@@ -13900,6 +13921,7 @@ if (d.saved) return { uid: msgMyId(), sup: false, missing: 'Избранное �
 if (d.supUid) return { uid: d.supUid, sup: true };
 if (d.support) { const k = msgNet.keys.get(OWNER_ID); return { uid: k && k.id, sup: true, missing: 'Поддержка ещё не подключила сообщения — напиши в тг @NeuroSFW' }; }
 const k = msgKeyOf(d.login);
+if (k && msgPeerOld(d.login, k.id)) return { uid: null, sup: false, old: true, missing: `${d.name} пока на старой версии ИТД X: сообщения заработают, когда обновится до ${MSG_MIN_VER} или новее` };
 return { uid: k && k.id, sup: false, missing: `У ${d.name} ещё нет ключа сообщений — появится, когда откроет «Сообщения» в ИТД X 3.3.3` };
 }
 const msgStore = (name) => () => { const o = GM_getValue(acctKey(name), {}); return o && typeof o === 'object' ? o : {}; };
@@ -13998,6 +14020,7 @@ for (const d of MSG_DIALOGS) {
 const t = msgTarget(d), list = msgThread(t), fk = seenKey(t);
 d.muted = !!muted[fk];
 d.marked = !!marked[fk];
+if (t.old) { d.last = 'Нужна версия ' + MSG_MIN_VER + ' или новее'; d.time = ''; d.unread = 0; d.unreadReal = 0; d.tick = 0; d.lastImg = ''; d.lastTs = 0; continue; }
 if (!list.length) { d.unreadReal = 0; if (d.marked) d.unread = Math.max(d.unread, 1); continue; }
 const last = list[list.length - 1];
 d.last = (last.dir === 'out' && !d.saved ? 'Ты: ' : '') + msgPreview(last);
@@ -14018,7 +14041,7 @@ msgTsPut(MSG_DIALOGS);
 function msgUnread() {
 const seen = msgSeen(), muted = msgMuted(), marked = msgMarked(), got = new Set();
 let n = 0;
-for (const [uid, list] of msgNet.conv) for (const m of list) if (m.dir === 'in' && m.ts > seenAt(seen, uid, m.sup) && !muted[(m.sup ? 'sup:' : '') + uid]) { n++; got.add((m.sup ? 'sup:' : '') + uid); }
+for (const [uid, list] of msgNet.conv) if (!msgOldUid(uid)) for (const m of list) if (m.dir === 'in' && m.ts > seenAt(seen, uid, m.sup) && !muted[(m.sup ? 'sup:' : '') + uid]) { n++; got.add((m.sup ? 'sup:' : '') + uid); }
 for (const k in marked) if (!muted[k] && !got.has(k)) n++;
 return n;
 }
@@ -16455,6 +16478,7 @@ const fit = () => {
 fitRaf = 0;
 if (!box.isConnected || document.fullscreenElement === box) return;
 unfit();
+if (box.dataset.vpNoWide) { if (overflows()) box.classList.add('vp-vtight'); return; }
 let host = box.parentElement;
 while (host && host !== document.body && host.clientWidth <= box.clientWidth + 8) host = host.parentElement;
 const wide = host && host !== document.body && host.clientWidth > box.clientWidth + 8;
@@ -16483,7 +16507,7 @@ if (video.paused) box.classList.add('vp-vshow');
 box.vpDestroy = () => { clearTimeout(hideT); if (raf) cancelAnimationFrame(raf); bar.remove(); flash.remove(); unfit(); removeEventListener('resize', refit); box.classList.remove('vp-vp', 'vp-vp-ready', 'vp-vshow', 'vp-vscrub', 'vp-vp-rel'); };
 }
 onDom(function videoPlayers() {
-document.querySelectorAll('.vp-vp').forEach(box => { if (!box.isConnected || !vpSiteBtn(box, /^(pause|play)$/i)) { if (box.vpDestroy) box.vpDestroy(); } });
+document.querySelectorAll('.vp-vp:not([data-vp-no-wide])').forEach(box => { if (!box.isConnected || !vpSiteBtn(box, /^(pause|play)$/i)) { if (box.vpDestroy) box.vpDestroy(); } });
 document.querySelectorAll('video').forEach(video => {
 const box = video.parentElement;
 if (!box || box.classList.contains('vp-vp') || video.closest('.vp-gal, .vp-msgs, .vp-sw-stage, .vpi-overlay, .vp-bg-media, .vp-call-audio, .vp-msgs-lb')) return;
@@ -16627,7 +16651,7 @@ const callAt = Math.max(0, ...(msgNet.me ? msgNet.calls || [] : []), ...plainCal
 if (callAt > callSeen) { GM_setValue(acctKey('vp_call_seen'), callAt); if (srvNow() / 1000 - callAt < 180) fakeCall(); }
 if (!msgNet.me) return;
 const incoming = [];
-for (const [uid, list] of msgNet.conv) for (const m of list) if (m.dir === 'in') incoming.push({ uid, ...m });
+for (const [uid, list] of msgNet.conv) if (!msgOldUid(uid)) for (const m of list) if (m.dir === 'in') incoming.push({ uid, ...m });
 incoming.sort((a, b) => (a.at || a.ts) - (b.at || b.ts));
 const idOf = m => m.uid + '|' + m.ts + '|' + (m.sup ? 1 : 0), ids = new Set(incoming.map(idOf));
 if (msgBase !== null) {
@@ -16938,7 +16962,7 @@ const MSG_CSS = `
         @keyframes vpMsgsPop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
         @keyframes vpMsgsDot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
         @media (prefers-reduced-motion: reduce) { .vp-msgs, .vp-msgs * { animation: none !important; } }
-        html.vp-msgs-open video:not(.vp-screen-video):not(.vp-self-pip-video) { visibility: hidden !important; }
+        html.vp-msgs-open video:not(.vp-screen-video):not(.vp-self-pip-video):not(.vp-lc-vid) { visibility: hidden !important; }
         .vp-msgs-find[hidden] { display: none; }
         .vp-msgs-chips { display: flex; gap: 8px; padding: 0 16px 6px; }
         .vp-msgs-chips button { border: 0; padding: 6px 13px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-secondary);
@@ -17417,10 +17441,12 @@ const m = String(str).match(/^(.*?)\s*(✓✓|✓)$/), txt = m ? m[1] : String(s
 if (i.textContent !== txt) i.textContent = txt;
 if (m) { if (i.dataset.tick !== String(m[2].length)) i.dataset.tick = m[2].length; } else if (i.hasAttribute('data-tick')) i.removeAttribute('data-tick');
 }
-const MSG_LINK_RE = /(?:https?:\/\/|(?<![\w.\/@-])(?:xn--d1ah4a\.com|итд\.com)\/)[^\s<>"'«»]+/gi;
+const MSG_LINK_RE = /(?:https?:\/\/|(?<![\w.\/@-])(?:www\.)?(?:xn--d1ah4a\.com|итд\.com)\/)[^\s<>"'«»]+/gi;
 function msgText(el, text) {
 const str = String(text || '');
 let at = 0, box = null;
+const cards = [], cardKeys = new Set(), only = !str.replace(MSG_LINK_RE, '').trim();
+const stick = () => { if (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 400) feed.scrollTop = feed.scrollHeight; };
 for (const m of str.matchAll(MSG_LINK_RE)) {
 const raw = m[0].replace(/[.,!?:;)\]]+$/, ''), end = m.index + raw.length;
 let u;
@@ -17428,9 +17454,9 @@ try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch (e) {
 if (!/^https?:$/.test(u.protocol)) continue;
 if (!box) { box = document.createElement('span'); box.className = 'vp-msgs-t'; }
 if (m.index > at) box.append(str.slice(at, m.index));
-const a = document.createElement('a'), own = u.hostname === location.hostname || u.hostname === 'xn--d1ah4a.com';
+const a = document.createElement('a'), own = u.hostname === location.hostname || /^(?:www\.)?xn--d1ah4a\.com$/.test(u.hostname);
 a.href = u.href;
-a.textContent = raw.replace(/^(https?:\/\/)?xn--d1ah4a\.com/i, 'итд.com');
+a.textContent = raw.replace(/^(https?:\/\/)?(www\.)?xn--d1ah4a\.com/i, 'итд.com');
 a.className = 'vp-msgs-link';
 if (own) a.addEventListener('click', e => {
 if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
@@ -17442,11 +17468,13 @@ dispatchEvent(new PopStateEvent('popstate'));
 });
 else { a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; a.addEventListener('click', e => e.stopPropagation()); }
 box.appendChild(a);
+if (own && cards.length < 3 && !cardKeys.has(u.pathname.replace(/\/$/, '').toLowerCase())) { cardKeys.add(u.pathname.replace(/\/$/, '').toLowerCase()); const card = linkCardFor(u, a, { only, look: M.lookApply, onSize: stick }); if (card) cards.push(card); }
 at = end;
 }
 if (!box) { el.append(str); return; }
 if (at < str.length) box.append(str.slice(at));
 el.appendChild(box);
+cards.forEach(c => el.appendChild(c));
 }
 function msgBody(el, text, img) {
 const p = msgQuoteOf(text, img);
@@ -17641,7 +17669,7 @@ if (!msgNet.me) return msgKeyForm(d);
 feed.textContent = '';
 note(d.saved ? 'Сквозное шифрование: эти заметки видишь только ты' : 'Сквозное шифрование: переписку можете прочитать только вы двое', 'lock');
 const t = msgTarget(d);
-if (!t.uid) { note(t.missing); return; }
+if (!t.uid) { if (t.old) M.blockUi(d, t); else note(t.missing); return; }
 const list = msgThread(t);
 if (!list.length) note(d.support ? 'Опиши проблему или идею — ответ придёт сюда' : d.saved ? 'Пиши сюда заметки, ссылки и картинки — их видишь только ты' : `Это начало переписки с ${d.name}`).classList.add('vp-msgs-first');
 list.forEach(m => {
@@ -18060,7 +18088,7 @@ openProfile(login);
 });
 function blockUi(d, t) {
 const ok = !!(d && t && t.uid && !t.sup), mine = ok && msgIsBlocked(t.uid), them = ok && !mine && msgBlockedMe(t.uid);
-const kind = mine ? 'mine' : them ? 'them' : '', old = feed.querySelector(':scope > .vp-msgs-blocked');
+const kind = d && t && t.old ? 'old' : mine ? 'mine' : them ? 'them' : '', old = feed.querySelector(':scope > .vp-msgs-blocked');
 if (d) $('.vp-msgs-call').hidden = !!kind || !d.login || !!d.support || !!d.supUid;
 if (old && old.dataset.kind === kind && old === feed.lastElementChild) return;
 feed.querySelectorAll(':scope > .vp-msgs-blocked').forEach(x => x.remove());
@@ -18068,8 +18096,9 @@ if (!kind) {
 if (input.dataset.vpBlocked) { delete input.dataset.vpBlocked; input.placeholder = input.dataset.vpPh || ''; input.disabled = false; }
 return;
 }
-const n = note(mine ? `Ты заблокировал(а) ${d.name}: новые сообщения и звонки от этого человека к тебе не приходят`
-: `${d.name} заблокировал(а) тебя: твои сообщения и звонки сюда не доходят`, 'ban');
+const n = note(kind === 'old' ? t.missing + '. Пока он не обновится, переписка с ним скрыта'
+: mine ? `Ты заблокировал(а) ${d.name}: новые сообщения и звонки от этого человека к тебе не приходят`
+: `${d.name} заблокировал(а) тебя: твои сообщения и звонки сюда не доходят`, kind === 'old' ? 'lock' : 'ban');
 n.classList.add('vp-msgs-blocked');
 n.dataset.kind = kind;
 if (mine) {
@@ -18080,7 +18109,7 @@ b.onclick = () => msgBlockToggle(d, t, false);
 n.appendChild(b);
 }
 if (!input.dataset.vpBlocked) { input.dataset.vpBlocked = '1'; input.dataset.vpPh = input.placeholder; }
-input.placeholder = mine ? 'Сначала разблокируй' : 'Тебя заблокировали';
+input.placeholder = kind === 'old' ? 'Нужна версия ' + MSG_MIN_VER + ' или новее' : mine ? 'Сначала разблокируй' : 'Тебя заблокировали';
 input.value = '';
 input.disabled = true;
 send.disabled = true;
@@ -19324,6 +19353,520 @@ box.scrollLeft += e.deltaY;
 e.preventDefault();
 }, { passive: false });
 }
+const LC_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const LC_POST = new RegExp('^/@([\\w.]+)/post/(' + LC_UUID + ')/?$', 'i');
+const LC_USER = /^\/@([\w.]+)\/?$/;
+const LC_TTL = 10 * 60 * 1000, LC_MISS = 60 * 1000, LC_PARALLEL = 2;
+const lcCache = new Map(), lcQueue = [];
+let lcActive = 0, lcObs = null;
+function lcKind(u) {
+let m = u.pathname.match(LC_POST);
+if (m) return { kind: 'post', user: m[1], id: m[2].toLowerCase() };
+m = u.pathname.match(LC_USER);
+return m ? { kind: 'user', user: m[1] } : null;
+}
+function lcPump() {
+while (lcActive < LC_PARALLEL && lcQueue.length) {
+lcActive++;
+lcQueue.shift()().finally(() => { lcActive--; lcPump(); });
+}
+}
+function lcLoad(key, fn) {
+const e = lcCache.get(key), now = Date.now();
+if (e && now - e.at <= (e.d ? LC_TTL : LC_MISS)) return e.p;
+const ne = { at: now, d: null };
+ne.p = new Promise(res => { lcQueue.push(() => fn().then(res, () => res(null))); lcPump(); }).then(d => { ne.d = d || null; ne.at = Date.now(); return ne.d; });
+lcCache.set(key, ne);
+return ne.p;
+}
+const lcPostData = id => lcLoad('p:' + id, async () => {
+const r = await api('/api/posts/' + id);
+if (!r.ok) return null;
+const j = await r.json();
+const d = j && (j.data || j.post || j);
+return d && d.id ? d : null;
+});
+const lcUserData = user => lcLoad('u:' + user.toLowerCase(), () => userInfoCached(user));
+const lcText = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const lcCount = n => typeof n === 'number' && isFinite(n) ? (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n)) : '';
+function lcImage(el, url) {
+if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return false;
+el.style.backgroundImage = 'url("' + url.replace(/["\\\n\r]/g, c => encodeURIComponent(c)) + '")';
+return true;
+}
+function lcAvatar(host, user, d) {
+const a = avaUrlOf(user) || (d && siteAva(d)) || '👤';
+host.textContent = '';
+if (isUrl(a)) {
+const im = document.createElement('img');
+im.src = a; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; im.draggable = false;
+host.appendChild(im);
+} else host.textContent = a;
+}
+function lcWatch(el, run) {
+if (typeof IntersectionObserver !== 'function') { run(); return; }
+lcObs = lcObs || new IntersectionObserver(list => list.forEach(en => {
+if (!en.isIntersecting) return;
+lcObs.unobserve(en.target);
+const f = en.target._lcRun;
+en.target._lcRun = null;
+if (f) f();
+}), { rootMargin: '240px' });
+el._lcRun = run;
+lcObs.observe(el);
+}
+const lcVotes = o => o.votesCount !== undefined ? o.votesCount : o.voteCount !== undefined ? o.voteCount : o.votes || 0;
+const lcPollOf = d => { const a = (d.attachments || []).find(x => x && x.type === 'poll'), p = a || d.poll; return p && Array.isArray(p.options) && p.options.length ? p : null; };
+const LC_PLAY = '<path fill="currentColor" d="M13 6.268c1.333.77 1.333 2.694 0 3.464l-6 3.464c-1.333.77-3-.192-3-1.732V4.536c0-1.54 1.667-2.502 3-1.732l6 3.464Z"/>';
+function lcSvg(inner, size, vb) {
+const i = document.createElement('span');
+i.className = 'vp-lc-i';
+i.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="' + (vb || '0 0 20 20') + '" fill="none" aria-hidden="true">' + inner + '</svg>';
+return i;
+}
+function lcPoll(p) {
+const box = document.createElement('span'), total = p.totalVotes || p.options.reduce((n, o) => n + lcVotes(o), 0), mine = new Set(p.votedOptionIds || p.myVotes || []);
+box.className = 'vp-lc-poll';
+const q = document.createElement('span');
+q.className = 'vp-lc-pq';
+q.textContent = lcText(p.question, 160) || 'Опрос';
+box.appendChild(q);
+p.options.slice(0, 5).forEach(o => {
+const row = document.createElement('span'), pc = total ? Math.round(lcVotes(o) / total * 100) : 0;
+row.className = 'vp-lc-po' + (mine.has(o.id) ? ' vp-me' : '');
+row.style.setProperty('--pc', pc + '%');
+const t = document.createElement('span'), n = document.createElement('span');
+t.textContent = lcText(o.text, 80);
+if (mine.has(o.id)) t.prepend(lcSvg(GAL_ICONS.done, 13), ' ');
+n.textContent = pc + '%';
+row.append(t, n);
+box.appendChild(row);
+});
+const foot = document.createElement('span');
+foot.className = 'vp-lc-pf';
+foot.textContent = (p.options.length > 5 ? 'ещё ' + (p.options.length - 5) + ' · ' : '') + total + ' голос' + (total % 10 === 1 && total % 100 !== 11 ? '' : total % 10 >= 2 && total % 10 <= 4 && (total % 100 < 10 || total % 100 >= 20) ? 'а' : 'ов');
+box.appendChild(foot);
+return box;
+}
+function lcPlayable(cell, v) {
+cell.classList.add('vp-lc-can', 'vp-vp', 'vp-vp-rel');
+cell.dataset.vpNoWide = '1';
+vpBuild(cell, v);
+v.addEventListener('play', () => cell.classList.add('vp-lc-on'));
+v.addEventListener('error', () => { if (cell.classList.contains('vp-lc-can')) { cell.classList.remove('vp-lc-can', 'vp-lc-on'); if (cell.vpDestroy) cell.vpDestroy(); } });
+cell.addEventListener('click', e => {
+if (!cell.classList.contains('vp-lc-can') || e.target.closest('.vp-vbar')) return;
+e.stopPropagation();
+e.preventDefault();
+v.muted = false;
+if (v.vpToggle) v.vpToggle();
+});
+cell.addEventListener('keydown', e => { if (cell.classList.contains('vp-lc-can')) e.stopPropagation(); });
+if (typeof IntersectionObserver === 'function') new IntersectionObserver(list => list.forEach(en => { if (!en.isIntersecting && !v.paused) v.pause(); })).observe(v);
+}
+function lcMedia(att) {
+const list = (att || []).filter(a => a && /^https?:\/\//i.test(a.url || a.thumbnailUrl || '') && (!a.type || /image|video/.test(a.type)));
+if (!list.length) return null;
+const media = document.createElement('span');
+media.className = 'vp-lc-media';
+media.dataset.n = Math.min(list.length, 4);
+list.slice(0, 4).forEach((a, i) => {
+const cell = document.createElement('span'), video = /video/.test(a.type || '');
+cell.className = 'vp-lc-cell';
+if (video) {
+cell.classList.add('vp-lc-video');
+const pl = lcSvg(LC_PLAY, 34, '0 0 16 16');
+pl.className = 'vp-lc-play';
+cell.appendChild(pl);
+if (a.thumbnailUrl && lcImage(cell, a.thumbnailUrl)) { } else if (/^https?:\/\//i.test(a.url || '')) {
+const v = document.createElement('video');
+v.className = 'vp-lc-vid';
+v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.controls = false;
+v.src = a.url + '#t=0.1';
+v.setAttribute('playsinline', '');
+cell.appendChild(v);
+if (list.length === 1) lcPlayable(cell, v);
+}
+} else lcImage(cell, a.url || a.thumbnailUrl);
+if (i === 3 && list.length > 4) cell.dataset.more = '+' + (list.length - 3);
+if (list.length === 1) { const r = a.width > 0 && a.height > 0 ? a.width / a.height : 16 / 9; media.style.aspectRatio = String(Math.max(0.6, Math.min(2.2, r))); }
+media.appendChild(cell);
+});
+return media;
+}
+function lcOriginal(o, opts) {
+const box = document.createElement('span');
+box.className = 'vp-lc-orig';
+const au = o.author || {}, who = document.createElement('span');
+who.className = 'vp-lc-ow';
+const name = document.createElement('b'), login = document.createElement('span');
+name.textContent = au.displayName || au.username || '';
+login.textContent = au.username ? '@' + au.username : '';
+who.append(lcSvg(GAL_ICONS.repost, 13), ' ', name, ' ', login);
+box.appendChild(who);
+if (opts.look && au.username) opts.look(name, document.createElement('span'), au.username);
+if (o.isDeleted) {
+const t = document.createElement('span');
+t.className = 'vp-lc-text';
+t.textContent = 'Оригинал удалён';
+box.appendChild(t);
+return box;
+}
+const txt = lcText(o.content, 500);
+if (txt) { const t = document.createElement('span'); t.className = 'vp-lc-text'; t.textContent = txt; box.appendChild(t); }
+const media = lcMedia(o.attachments);
+if (media) box.appendChild(media);
+const poll = lcPollOf(o);
+if (poll) box.appendChild(lcPoll(poll));
+if (!txt && !media && !poll) { const t = document.createElement('span'); t.className = 'vp-lc-text'; t.textContent = 'Без текста'; box.appendChild(t); }
+return box;
+}
+function lcFillPost(el, k, d, opts) {
+const au = d.author || {}, user = au.username || k.user, o = d.originalPost && d.originalPost.id ? d.originalPost : null;
+lcAvatar(el.querySelector('.vp-lc-ava'), user, au);
+const name = el.querySelector('.vp-lc-name');
+name.textContent = au.displayName || user;
+el.querySelector('.vp-lc-login').textContent = '@' + user;
+if (opts.look) opts.look(name, el.querySelector('.vp-lc-ava'), user);
+const own = lcText(d.content, 700), main = el.querySelector('.vp-lc-main'), text = el.querySelector('.vp-lc-text'), meta = el.querySelector('.vp-lc-meta');
+const media = lcMedia(d.attachments), poll = lcPollOf(d);
+if (media) { el.querySelector('.vp-lc-media').replaceWith(media); el.classList.add('vp-lc-has-media'); }
+text.textContent = own;
+if (!own) text.hidden = true;
+if (poll) text.after(lcPoll(poll));
+if (o) meta.before(lcOriginal(o, opts));
+if (!own && !media && !poll && !o) { text.textContent = 'Без текста'; text.hidden = false; }
+const items = [['like', d.likesCount], ['comment', d.commentsCount], ['repost', d.repostsCount]].filter(x => x[1] > 0);
+items.forEach(([key, n]) => {
+const b = document.createElement('span');
+b.className = 'vp-lc-mi';
+b.append(lcSvg(GAL_ICONS[key], 14), lcCount(n));
+meta.appendChild(b);
+});
+if (!items.length) meta.hidden = true;
+}
+function lcFillUser(el, k, d, opts) {
+const user = d.username || k.user;
+lcAvatar(el.querySelector('.vp-lc-ava'), user, d);
+const name = el.querySelector('.vp-lc-name');
+name.textContent = d.displayName || d.name || user;
+el.querySelector('.vp-lc-login').textContent = '@' + user;
+if (opts.look) opts.look(name, el.querySelector('.vp-lc-ava'), user);
+const ban = d.banner && (d.banner.url || d.banner) || d.bannerUrl;
+if (lcImage(el.querySelector('.vp-lc-media'), ban)) el.classList.add('vp-lc-has-media');
+const bio = lcText(d.bio || d.description || d.about, 120), t = el.querySelector('.vp-lc-text');
+t.textContent = bio;
+if (!bio) t.hidden = true;
+const f = d.followersCount !== undefined ? d.followersCount : d.stats && d.stats.followers;
+const m = el.querySelector('.vp-lc-meta');
+m.textContent = lcCount(f) ? lcCount(f) + ' подписчиков' : '';
+if (!m.textContent) m.hidden = true;
+}
+function linkCardFor(u, textLink, opts) {
+const k = lcKind(u);
+if (!k) return null;
+opts = opts || {};
+const el = document.createElement('div');
+el.className = 'vp-lc vp-lc-' + k.kind + ' vp-lc-load';
+el.setAttribute('role', 'link');
+el.tabIndex = 0;
+el.innerHTML = '<span class="vp-lc-media"></span><span class="vp-lc-main"><span class="vp-lc-who"><span class="vp-lc-ava"></span><span class="vp-lc-names"><span class="vp-lc-name"></span><span class="vp-lc-login"></span></span></span><span class="vp-lc-text"></span><span class="vp-lc-meta"></span></span>';
+el.querySelector('.vp-lc-login').textContent = '@' + k.user;
+if (opts.only) textLink.classList.add('vp-lc-gone');
+const go = e => {
+if (e.button) return;
+e.preventDefault();
+e.stopPropagation();
+if (e.ctrlKey || e.metaKey || e.shiftKey) window.open(textLink.href, '_blank', 'noopener');
+else textLink.click();
+};
+el.addEventListener('click', go);
+el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') go(e); });
+lcWatch(el, async () => {
+const d = k.kind === 'post' ? await lcPostData(k.id) : await lcUserData(k.user);
+if (!d) { el.remove(); textLink.classList.remove('vp-lc-gone'); if (opts.onSize) opts.onSize(); return; }
+if (k.kind === 'post') lcFillPost(el, k, d, opts); else lcFillUser(el, k, d, opts);
+el.classList.remove('vp-lc-load');
+if (opts.onSize) opts.onSize();
+});
+return el;
+}
+const lcPlaying = new Set();
+let lcWatch1 = 0;
+function lcGuard() {
+lcPlaying.forEach(v => {
+if (v.paused || v.ended) { lcPlaying.delete(v); return; }
+if (!v.isConnected || !v.closest('.vp-msgs.vp-open') || v.closest('[hidden]')) { v.pause(); lcPlaying.delete(v); }
+});
+if (!lcPlaying.size) { clearInterval(lcWatch1); lcWatch1 = 0; }
+}
+document.addEventListener('play', e => {
+const v = e.target;
+if (!v || !v.classList || !v.classList.contains('vp-lc-vid')) return;
+document.querySelectorAll('video.vp-lc-vid').forEach(o => { if (o !== v && !o.paused) o.pause(); });
+lcPlaying.add(v);
+if (!lcWatch1) lcWatch1 = setInterval(lcGuard, 300);
+}, true);
+addCss(`
+        .vp-lc { display: flex; flex-direction: column; width: 280px; max-width: 100%; box-sizing: border-box; margin: 6px 0 2px; border-radius: 14px; overflow: hidden; cursor: pointer; text-align: left; font-size: 13px; line-height: 1.3; color: inherit;
+            background: color-mix(in srgb, currentColor 9%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 16%, transparent); transition: background-color .15s; -webkit-tap-highlight-color: transparent; }
+        .vp-lc:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+        .vp-lc:focus-visible { outline: 2px solid var(--vp-accent, #3b82f6); outline-offset: 2px; }
+        .vp-lc-media { display: none; background: center / cover no-repeat color-mix(in srgb, currentColor 12%, transparent); }
+        .vp-lc-user .vp-lc-media { height: 54px; }
+        .vp-lc-user.vp-lc-has-media .vp-lc-media { display: block; }
+        .vp-lc-post.vp-lc-has-media .vp-lc-media { display: grid; gap: 2px; background: color-mix(in srgb, currentColor 8%, transparent); }
+        .vp-lc-media[data-n="1"] { grid-template-columns: 1fr; max-height: 380px; }
+        .vp-lc-media[data-n="2"] { grid-template-columns: 1fr 1fr; aspect-ratio: 2 / 1; }
+        .vp-lc-media[data-n="3"] { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 3 / 2; }
+        .vp-lc-media[data-n="3"] .vp-lc-cell:first-child { grid-row: span 2; }
+        .vp-lc-media[data-n="4"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; aspect-ratio: 1; }
+        .vp-lc-cell { position: relative; min-width: 0; min-height: 0; background: center / cover no-repeat; }
+        .vp-lc-media[data-n="1"] .vp-lc-cell { background-size: contain; }
+        .vp-lc-play { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; filter: drop-shadow(0 1px 6px rgba(0,0,0,.7)); }
+        .vp-lc-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+        .vp-lc-media[data-n="1"] .vp-lc-video video { object-fit: contain; }
+        .vp-lc-can { cursor: pointer; }
+        .vp-lc-on .vp-lc-play { display: none; }
+        .vp-lc-video .vp-vbar { z-index: 6; }
+        .vp-lc-video .vp-vtime { display: inline-flex; align-items: baseline; margin: 0 2px; }
+        .vp-lc-media { container-type: inline-size; }
+        .vp-lc-video .vp-vbar { padding: 28px 8px 4px; }
+        .vp-lc-video .vp-vb { min-width: 32px; height: 32px; padding: 0 4px; }
+        .vp-lc-video .vp-vskip, .vp-lc-video .vp-vpip { display: none; }
+        @container (max-width: 270px) { .vp-lc-video .vp-vrate { display: none; } .vp-lc-video .vp-vvol .vp-vrange { display: none; } }
+        @container (max-width: 210px) { .vp-lc-video .vp-vtime i, .vp-lc-video .vp-vtime u { display: none; } }
+        .vp-lc-video .vp-lc-play { z-index: 2; pointer-events: none; }
+        .vp-lc-poll { display: flex; flex-direction: column; gap: 4px; }
+        .vp-lc-pq { font-weight: 600; }
+        .vp-lc-po { position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; overflow: hidden; font-size: 12.5px; background: color-mix(in srgb, currentColor 8%, transparent); }
+        .vp-lc-po::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--pc, 0%); background: color-mix(in srgb, var(--vp-accent, #3b82f6) 38%, transparent); }
+        .vp-lc-po > span { position: relative; }
+        .vp-lc-pf { font-size: 12px; opacity: .65; }
+        .vp-lc-orig { display: flex; flex-direction: column; gap: 5px; padding: 8px 9px; border-radius: 10px; border-left: 3px solid var(--vp-accent, #3b82f6); background: color-mix(in srgb, currentColor 7%, transparent); }
+        .vp-lc-orig .vp-lc-media { border-radius: 8px; overflow: hidden; }
+        .vp-lc-ow { font-size: 12.5px; opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-lc-ow b { font-weight: 600; }
+        .vp-lc-orig .vp-lc-media { display: grid; gap: 2px; }
+        .vp-lc-cell[data-more]::after { content: attr(data-more); position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; color: #fff; background: rgba(0,0,0,.5); }
+        .vp-lc-main { display: flex; flex-direction: column; gap: 5px; padding: 9px 11px 9px; min-width: 0; }
+        .vp-lc-who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .vp-lc-ava { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; background: color-mix(in srgb, currentColor 14%, transparent); }
+        .vp-lc-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .vp-lc-names { display: flex; flex-direction: column; min-width: 0; }
+        .vp-lc-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-lc-login { font-size: 12px; opacity: .65; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vp-lc-text { display: -webkit-box; -webkit-line-clamp: 10; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; opacity: .95; }
+        .vp-lc-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; opacity: .65; }
+        .vp-lc-mi { display: inline-flex; align-items: center; gap: 4px; }
+        .vp-lc-i { display: inline-flex; vertical-align: -2px; }
+        .vp-lc-i svg { display: block; }
+        .vp-lc-text[hidden], .vp-lc-meta[hidden] { display: none; }
+        .vp-lc-load .vp-lc-main { min-height: 62px; }
+        .vp-lc-load .vp-lc-ava, .vp-lc-load .vp-lc-name { animation: vp-lc-shine 1.2s ease-in-out infinite alternate; }
+        .vp-lc-load .vp-lc-name { min-width: 80px; min-height: 14px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); }
+        .vp-msgs-b a.vp-msgs-link.vp-lc-gone { display: none; }
+        @keyframes vp-lc-shine { from { opacity: .45; } to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .vp-lc-load .vp-lc-ava, .vp-lc-load .vp-lc-name { animation: none; } .vp-lc { transition: none; } }
+        `);
+const sxPost = { id: '', user: '', at: 0 };
+document.addEventListener('click', e => {
+const btn = e.target && e.target.closest && e.target.closest('button, [role="button"]');
+if (!btn || !/^(Репост|Поделиться)$/.test(btn.getAttribute('aria-label') || '') || btn.closest('.vp-msgs, .vp-gal, [role="dialog"]')) return;
+const foot = btn.closest('footer'), card = foot && (foot.closest('article') || foot.parentElement);
+const id = card && postIdOf(card);
+const link = card && (card.querySelector('header ' + PROFILE_LINK) || card.querySelector(PROFILE_LINK));
+const user = (link && loginOf(link.getAttribute('href'))) || '';
+Object.assign(sxPost, id ? { id, user, at: Date.now() } : { id: '', user: '', at: 0 });
+}, true);
+function sxCurrentPost() {
+if (sxPost.id && Date.now() - sxPost.at < 20000) return sxPost;
+const m = location.pathname.match(/^\/@([\w.]+)\/post\/([0-9a-f-]{36})/i);
+return m ? { user: m[1], id: m[2].toLowerCase() } : null;
+}
+function sxPeople() {
+const me = String(myUsername || '').toLowerCase(), avas = msgAvaCache(), last = new Map(), names = new Set(verifiedNames()), mem = msgTsMem();
+for (const [uid, list] of msgNet.conv) {
+const k = msgNet.keys.get(uid);
+if (!k) continue;
+names.add(k.login);
+const ts = list.reduce((a, m) => !m.sup && m.ts > a ? m.ts : a, 0);
+if (ts) last.set(k.login.toLowerCase(), ts);
+}
+return [...names].filter(n => n && n.toLowerCase() !== me && msgKeyOf(n)).map(n => {
+const c = avas[n];
+return { old: msgPeerOld(n, msgKeyOf(n).id), login: n, name: (c && c.n) || n, ava: clubAvaOf(n, (c && c.a) || '👤') || '👤', ts: Math.max(last.get(n.toLowerCase()) || 0, mem['u:' + n] || 0) };
+}).sort((a, b) => !!a.old - !!b.old || b.ts - a.ts || a.name.localeCompare(b.name));
+}
+function sxTile(p) {
+const b = document.createElement('button');
+b.type = 'button';
+b.className = 'vp-sx-tile';
+b.setAttribute('aria-pressed', 'false');
+b.dataset.login = p.login;
+if (p.old) { b.classList.add('vp-sx-old'); b.title = 'Старая версия ИТД X: нужна ' + MSG_MIN_VER + ' или новее'; }
+b.innerHTML = '<span class="vp-sx-ava"></span><span class="vp-sx-name"></span>';
+const ava = b.firstChild, name = b.lastChild;
+if (isUrl(p.ava)) {
+const im = document.createElement('img');
+im.src = p.ava; im.alt = ''; im.loading = 'lazy'; im.draggable = false;
+ava.appendChild(im);
+} else ava.textContent = p.ava;
+name.textContent = p.name;
+return b;
+}
+function sxClose(dlg) {
+const wrap = dlg.closest('[role="dialog"][aria-label="Диалог"]'), back = wrap && wrap.parentElement;
+if (!back) return false;
+const o = { bubbles: true, cancelable: true, clientX: 2, clientY: 2, button: 0, pointerType: 'mouse', isPrimary: true, pointerId: 1 };
+back.dispatchEvent(new PointerEvent('pointerdown', o));
+back.dispatchEvent(new MouseEvent('mousedown', o));
+back.dispatchEvent(new PointerEvent('pointerup', o));
+back.dispatchEvent(new MouseEvent('mouseup', o));
+back.dispatchEvent(new MouseEvent('click', o));
+return true;
+}
+document.addEventListener('click', e => {
+const x = e.target && e.target.closest && e.target.closest('[role="dialog"][aria-label="Поделиться"] button[aria-label="Закрыть"]');
+if (!x || !e.isTrusted) return;
+const dlg = x.closest('[role="dialog"][aria-label="Поделиться"]');
+if (!dlg.closest('[role="dialog"][aria-label="Диалог"]')) return;
+e.preventDefault();
+e.stopPropagation();
+sxClose(dlg);
+}, true);
+function sxMount(dlg, post) {
+const box = document.createElement('div');
+box.className = 'vp-sx';
+box.innerHTML = '<div class="vp-sx-h">Личка ИТД X<span>ссылка на пост придёт сообщением</span></div><div class="vp-sx-row"></div><div class="vp-sx-send" hidden><input type="text" maxlength="300" placeholder="Добавить сообщение"><button type="button">Отправить</button></div><div class="vp-sx-note" role="status" hidden></div>';
+const row = box.querySelector('.vp-sx-row'), bar = box.querySelector('.vp-sx-send'), input = bar.querySelector('input'), go = bar.querySelector('button'), note = box.querySelector('.vp-sx-note');
+const sub = box.querySelector('.vp-sx-h span'), search = dlg.querySelector('input[type="text"]');
+sub.textContent = 'Загружаю список людей…';
+row.innerHTML = '<span class="vp-sx-skel"></span>'.repeat(6).replace(/<span class="vp-sx-skel"><\/span>/g, '<span class="vp-sx-skel"><i></i><b></b></span>');
+box.classList.add('vp-wait');
+row.addEventListener('wheel', e => {
+if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
+e.preventDefault();
+row.scrollLeft += e.deltaY;
+}, { passive: false });
+const picked = new Set();
+const say = (t, bad) => { note.textContent = t; note.hidden = !t; note.classList.toggle('vp-bad', !!bad); };
+let tiles = [];
+const fill = people => {
+row.textContent = '';
+box.classList.remove('vp-wait');
+const olds = people.filter(p => p.old).length;
+sub.textContent = 'Людей: ' + (people.length - olds) + ' · пост уйдёт ссылкой в сообщении' + (olds ? ' · ' + olds + ' на старой версии' : '');
+tiles = people.map(p => {
+const t = sxTile(p);
+t.addEventListener('click', () => {
+if (box.classList.contains('vp-busy')) return;
+if (p.old) { say(p.name + ' пока на старой версии ИТД X: сообщения заработают после обновления до ' + MSG_MIN_VER, true); return; }
+const on = !picked.has(p.login);
+if (on) picked.add(p.login); else picked.delete(p.login);
+t.setAttribute('aria-pressed', on ? 'true' : 'false');
+bar.hidden = !picked.size;
+say('');
+});
+row.appendChild(t);
+return [t, p];
+});
+const q = search && search.value.trim().toLowerCase();
+if (q) tiles.forEach(([t, p]) => { t.hidden = !p.name.toLowerCase().includes(q) && !p.login.toLowerCase().includes(q); });
+};
+const send = async () => {
+if (!picked.size || box.classList.contains('vp-busy')) return;
+box.classList.add('vp-busy');
+go.disabled = true; input.disabled = true;
+go.textContent = 'Отправляю…';
+say('');
+const link = location.origin + '/@' + post.user + '/post/' + post.id, own = input.value.trim().slice(0, 300), text = own ? own + '\n' + link : link;
+let ok = 0;
+for (const login of [...picked]) {
+try {
+const t = msgTarget({ login, name: login });
+if (!t.uid) throw new Error('нет ключа');
+await msgSend(t.uid, text, false);
+picked.delete(login);
+const tile = tiles.find(x => x[1].login === login);
+if (tile) tile[0].setAttribute('aria-pressed', 'false');
+ok++;
+} catch (e) { logErr('отправка поста в личку', e); }
+}
+msgSync().catch(() => { });
+box.classList.remove('vp-busy');
+go.disabled = false; input.disabled = false;
+go.textContent = 'Отправить';
+bar.hidden = !picked.size;
+if (picked.size) { say(ok ? 'Часть не отправилась — можно повторить' : 'Не удалось отправить — можно повторить', true); return; }
+input.value = '';
+say('Отправлено в ИТД X');
+setTimeout(() => { if (!dlg.isConnected) return; if (!sxClose(dlg)) { const x = dlg.querySelector('button[aria-label="Закрыть"]'); if (x) x.click(); } }, 700);
+};
+go.addEventListener('click', send);
+input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+if (search) search.addEventListener('input', () => {
+const q = search.value.trim().toLowerCase();
+tiles.forEach(([t, p]) => { t.hidden = !!q && !p.name.toLowerCase().includes(q) && !p.login.toLowerCase().includes(q); });
+});
+dlg.appendChild(box);
+const body = dlg.querySelector('label') && dlg.querySelector('label').parentElement, chats = body && dlg.querySelector('label').nextElementSibling;
+if (chats && !body.querySelector('.vp-sx-lab')) {
+const lab = document.createElement('div');
+lab.className = 'vp-sx-lab';
+lab.textContent = 'Чаты ИТД';
+chats.before(lab);
+}
+const t0 = Date.now();
+const wait = () => {
+if (!dlg.isConnected) return;
+const people = msgSavedOn() ? sxPeople() : [];
+if (people.length) { fill(people); return; }
+if (Date.now() - t0 > 15000) { box.remove(); return; }
+setTimeout(wait, 350);
+};
+wait();
+}
+onDom(function postShareDialog() {
+const dlg = document.querySelector('[role="dialog"][aria-label="Поделиться"]:not([data-vp-sx])');
+if (!dlg || dlg.closest('.vp-msgs, .vp-gal')) return;
+dlg.dataset.vpSx = '1';
+const post = sxCurrentPost();
+if (!post || !isApprovedId(msgMyId())) return;
+if (!msgNet.me) msgSync().catch(() => { });
+sxMount(dlg, post);
+});
+addCss(`
+        .vp-sx { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; border-top: 1px solid var(--border-subtle, rgba(255,255,255,.1)); }
+        .vp-sx-h, .vp-sx-lab { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+        .vp-sx-h { padding-top: 14px; display: flex; flex-direction: column; gap: 2px; }
+        .vp-sx-h span { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+        .vp-sx-row { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent; padding-bottom: 8px; }
+        .vp-sx-row::-webkit-scrollbar { height: 6px; }
+        .vp-sx-row::-webkit-scrollbar-thumb { border-radius: 3px; background: color-mix(in srgb, currentColor 35%, transparent); }
+        .vp-sx-skel { flex: 0 0 auto; width: 80px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; }
+        .vp-sx-skel i { width: 54px; height: 54px; border-radius: 50%; background: var(--border-subtle, rgba(255,255,255,.1)); }
+        .vp-sx-skel b { width: 52px; height: 10px; border-radius: 5px; background: var(--border-subtle, rgba(255,255,255,.1)); }
+        .vp-wait .vp-sx-skel { animation: vp-sx-shine 1.1s ease-in-out infinite alternate; }
+        @keyframes vp-sx-shine { from { opacity: .45; } to { opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) { .vp-wait .vp-sx-skel { animation: none; } }
+        .vp-sx-tile { flex: 0 0 auto; width: 80px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 8px; border: 0; background: none; border-radius: 16px; cursor: pointer; color: var(--text-primary); font: inherit; }
+        .vp-sx-tile[hidden] { display: none; }
+        .vp-sx-old { opacity: .42; filter: grayscale(1); }
+        .vp-sx-tile:hover { background: var(--border-subtle, rgba(255,255,255,.08)); }
+        .vp-sx-tile[aria-pressed="true"] { background: color-mix(in srgb, var(--vp-accent, #3b82f6) 22%, transparent); box-shadow: inset 0 0 0 2px var(--vp-accent, #3b82f6); }
+        .vp-sx-ava { width: 54px; height: 54px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 1; background: var(--block-bg-secondary, rgba(255,255,255,.1)); }
+        .vp-sx-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .vp-sx-name { max-width: 100%; font-size: 13px; line-height: 1.2; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
+        .vp-sx-send { display: flex; gap: 8px; }
+        .vp-sx-send[hidden], .vp-sx-note[hidden] { display: none; }
+        .vp-sx-send input { flex: 1 1 auto; min-width: 0; height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--border-subtle, rgba(255,255,255,.1)); color: var(--text-primary); font: inherit; outline: none; }
+        .vp-sx-send input:focus-visible { box-shadow: 0 0 0 2px var(--vp-accent, #3b82f6); }
+        .vp-sx-send button { flex: 0 0 auto; height: 44px; padding: 0 20px; border: 0; border-radius: 99px; background: var(--vp-accent, #3b82f6); color: var(--vp-on-accent, #fff); font: inherit; font-weight: 600; cursor: pointer; }
+        .vp-sx-send button:disabled { opacity: .6; cursor: default; }
+        .vp-sx-note { font-size: 13px; color: var(--text-secondary); text-align: center; }
+        .vp-sx-note.vp-bad { color: #f4212e; }
+        `);
 function messagesLabel(notificationsLink) {
 return /уведомления/i.test(notificationsLink.textContent) ? 'Сообщения' : 'Личка';
 }
@@ -21884,6 +22427,22 @@ addCss(`
             html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"]) span { color: inherit; text-shadow: 0 1px 2px rgba(0, 0, 0, .65); }
         }
         `);
+const NEWYEAR_ON = false;
+function eventNewYear() {
+let preview = false;
+try { preview = localStorage.getItem('vp-newyear') === '1'; } catch (e) { }
+if (!NEWYEAR_ON && !preview) return;
+addCss(`
+            .vp-newyear-layer { position: fixed; inset: 0; z-index: 8999; pointer-events: none; overflow: hidden; contain: strict; }
+            html:is(.vp-on-event, .vp-gal-open) .vp-newyear-layer { display: none; }
+            `);
+const layer = document.createElement('div');
+layer.className = 'vp-newyear-layer';
+layer.setAttribute('aria-hidden', 'true');
+document.documentElement.classList.add('vp-newyear');
+onDom(function newYearLayer() { if (!layer.isConnected) document.body.appendChild(layer); });
+}
+eventNewYear();
 const MEME_ERR = new Map([
 ['Превышено время ожидания', 'Нет.'],
 ['Ошибка сети. Проверьте подключение', 'Бро, проверь интернет'],
