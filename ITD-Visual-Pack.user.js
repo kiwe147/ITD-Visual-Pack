@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      3.9.9.9
+// @version      3.9.9.10
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -78,6 +78,7 @@ avatarGlowEnabled: true,
 backgroundEnabled: true,
 backgroundStyle: 'matrix',
 newyearDecor: true,
+newyearHats: true,
 bgGlForce: false,
 callShareMode: 'text',
 changelogSeen: '',
@@ -3662,6 +3663,7 @@ settings: {
 'Карточка профиля при наведении': svgIcon('<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.9-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h2.5"/>'),
 'Листание вкладок': svgIcon('<rect x="5" y="3" width="14" height="7" rx="2"/><rect x="5" y="14" width="14" height="7" rx="2" stroke-dasharray="2 2.4"/><path d="M12 10.8v2.4M10.3 11.7 12 13.2l1.7-1.5"/>'),
 'Новогоднее оформление': svgIcon('<path d="M12.0 12.0L12.0 2.8M10.1 4.5L12.0 6.0L13.9 4.5M12.0 12.0L20.0 7.4M17.5 6.6L17.2 9.0L19.4 9.9M12.0 12.0L20.0 16.6M19.4 14.1L17.2 15.0L17.5 17.4M12.0 12.0L12.0 21.2M13.9 19.5L12.0 18.0L10.1 19.5M12.0 12.0L4.0 16.6M6.5 17.4L6.8 15.0L4.6 14.1M12.0 12.0L4.0 7.4M4.6 9.9L6.8 9.0L6.5 6.6"/>'),
+'Шапочки': svgIcon('<rect x="5" y="15" width="14" height="3" rx="1.5"/><path d="M6.5 15c0-4.6 2.4-7.6 6-7.6 2 0 3.5 1.1 4.5 2.8"/><path d="M16.6 10.4c1.2-.5 2-1.3 2.2-2.5"/><circle cx="19.4" cy="6.8" r="1.5"/>'),
 'Свечение видео': svgIcon('<rect x="6" y="7" width="12" height="10" rx="2"/><path d="m11 10 3 2-3 2z"/><path d="M3 5.5 4.5 7M21 5.5 19.5 7M3 18.5 4.5 17M21 18.5 19.5 17M12 2.5v2M12 19.5v2"/>'),
 'Заставка при входе': svgIcon('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/>'),
 'Мику и Тето': svgIcon('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="13" r="2"/><circle cx="15.5" cy="13" r="2"/><path d="M5 20c.5-2 2-3 3.5-3s3 1 3.5 3M12 20c.5-2 2-3 3.5-3s3 1 3.5 3"/>'),
@@ -6555,6 +6557,7 @@ const SETTINGS = [
 { label: 'Подсветка постов', get: () => postBorderEnabled, set: v => { postBorderEnabled = v; paint(); }, key: 'postBorderEnabled' },
 { label: 'Заставка при входе', get: () => setting('introEnabled'), set: () => { }, key: 'introEnabled' },
 { label: 'Новогоднее оформление', get: () => setting('newyearDecor'), set: () => { }, key: 'newyearDecor' },
+{ label: 'Шапочки', get: () => setting('newyearHats'), set: v => document.documentElement.classList.toggle('vp-ny-hats', v), key: 'newyearHats' },
 { label: 'Размытый фон постов', get: () => postBlurEnabled, set: v => { postBlurEnabled = v; applyPostBlurSetting(); }, key: 'postBlurEnabled' },
 { label: 'Редактор при выборе картинок', get: () => setting('peOnPick'), set: () => { }, key: 'peOnPick' },
 { label: 'Анти цензура', get: () => antiCensorshipEnabled, set: v => { antiCensorshipEnabled = v; }, key: 'antiCensorshipEnabled' },
@@ -6580,7 +6583,7 @@ set: v => { autoLikeEnabled = v; }
 const SETTINGS_TABS = [
 { id: 'nick', name: 'Ник', items: ['Неоновая подсветка', 'Подсветка ника', 'Подсветка аватарок', 'Подсветка постов', 'Аватарки мода'] },
 { id: 'bg', name: 'Фон', items: ['Фон'] },
-{ id: 'look', name: 'Вид', items: ['Стекло', 'Листание вкладок', 'Карточка профиля при наведении', 'Свечение видео', 'Новогоднее оформление', 'Размытый фон постов', 'Боковая панель', 'Показывать, что я в сети', 'Вкладка «Магазин»', 'Карточки панели', 'Версия для ПК на планшете'] },
+{ id: 'look', name: 'Вид', items: ['Стекло', 'Листание вкладок', 'Карточка профиля при наведении', 'Свечение видео', 'Новогоднее оформление', 'Шапочки', 'Размытый фон постов', 'Боковая панель', 'Показывать, что я в сети', 'Вкладка «Магазин»', 'Карточки панели', 'Версия для ПК на планшете'] },
 { id: 'likes', name: 'Лайки', items: ['Автолайки'] },
 { id: 'pals', name: 'Мику', items: ['Мику и Тето', 'Мику справа', 'Тето слева', 'Размер персонажей'] },
 { id: 'misc', name: 'Ещё', items: ['Анти цензура', 'Редактор при выборе картинок', 'Звуки интерфейса', 'Громкость', 'Заставка при входе'] },
@@ -6769,6 +6772,7 @@ const SETTING_HINTS = {
 'Карточка профиля при наведении': 'Окошко с баннером и подписчиками над ссылкой на профиль',
 'Свечение видео': 'Мягкое цветное свечение вокруг видео',
 'Новогоднее оформление': 'Гирлянда сверху и снег на фоне на время праздника',
+'Шапочки': 'Шапки Санты на аватарках — часть новогоднего оформления',
 'Боковая панель': 'Правая панель с карточками',
 'Показывать, что я в сети': 'Другие пользователи мода видят, что ты сейчас в сети',
 'Вкладка «Магазин»': 'Пункт «Магазин» в меню слева (на телефоне — в нижнем меню). Выключишь — его не будет',
@@ -6786,7 +6790,7 @@ pals: '<circle cx="12" cy="8" r="3.5"/><path d="M5.5 20c1-3.6 3.4-5.5 6.5-5.5s5.
 misc: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
 icon: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M9 12.5 11 14.5l4-5"/>'
 };
-const VP_CHILD_ROWS = ['Мику справа', 'Тето слева', 'Подсветка ника', 'Подсветка аватарок', 'Подсветка постов'];
+const VP_CHILD_ROWS = ['Мику справа', 'Тето слева', 'Подсветка ника', 'Подсветка аватарок', 'Подсветка постов', 'Шапочки'];
 function settingItem(label, redraw, after) {
 if (label === 'Заставка при входе' && IS_PHONE) return introModeRow();
 if (label === 'Громкость') return volumeRow();
@@ -6795,6 +6799,7 @@ if (label === 'Размер персонажей') { const r = palSizeRow(); r.c
 const row = settingRow(SETTINGS.find(o => o.label === label), after);
 if (!neonEnabled && label.startsWith('Подсветка ')) row.classList.add('vp-dim');
 if (!palsOn && (label === 'Мику справа' || label === 'Тето слева')) row.classList.add('vp-dim');
+if (label === 'Шапочки' && setting('newyearDecor') === false) row.classList.add('vp-dim');
 if (VP_CHILD_ROWS.includes(label)) row.classList.add('vp-child');
 return row;
 }
@@ -9561,6 +9566,15 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['3.9.9.10', '5 декабря 2026', [
+['ИТД Х', 'Перетаскивание картинки в новый пост: без дублей и висящей плашки', [
+'Картинка, брошенная в поле поста, больше не прикрепляется дважды',
+'Плашка «Перетащите изображение» пропадает сразу после того, как картинку бросили'
+]],
+['Оформление и фон', 'Шапочки Санты включаются и выключаются отдельно', [
+'Настройки → Вид: переключатель «Шапочки» под новогодним оформлением — шапки можно убрать, оставив гирлянду и снег'
+]]
+]],
 ['3.9.9.9', '2 декабря 2026', [
 ['Ивенты', 'Новогоднее оформление: гирлянда, шапки Санты, снег и сугробы со снежками', [
 'Сверху переливается гирлянда, на аватарках появились шапки Санты, на фоне идёт снег',
@@ -16082,7 +16096,10 @@ if (f && f.length && trayPaste(f)) { e.preventDefault(); e.stopPropagation(); }
 document.addEventListener('drop', e => {
 if (!e.target.closest || !e.target.closest('.vp-compose')) return;
 const f = e.dataTransfer && e.dataTransfer.files;
-if (f && f.length && trayPaste(f)) { e.preventDefault(); e.stopPropagation(); }
+if (!f || !f.length || !trayPaste(f)) return;
+e.preventDefault();
+e.stopPropagation();
+try { e.target.dispatchEvent(new DragEvent('drop', { dataTransfer: new DataTransfer(), bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY })); } catch (err) { }
 }, true);
 document.addEventListener('input', e => {
 if (e.isTrusted && e.target.closest && e.target.closest('.vp-compose')) { trayS.dirty = true; trayS.text = trayText(e.target.closest('.vp-compose')); trayS.html = trayHtml(e.target.closest('.vp-compose')); draftAutoSoon(); }
@@ -20758,6 +20775,7 @@ document.addEventListener('drop', function (e) {
 if (e.target.closest && e.target.closest('.vp-ave')) return;
 const dt = gifTransfer(e.dataTransfer && e.dataTransfer.files);
 if (!dt) return;
+try { Object.defineProperty(e, 'dataTransfer', { value: dt, configurable: true }); return; } catch (err) { logErr('анти цензура: перетаскивание', err); }
 e.preventDefault();
 e.stopPropagation();
 e.target.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY }));
@@ -22449,7 +22467,7 @@ if (Date.now() < nyEnd) return true;
 try { return localStorage.getItem('vp-newyear') === '1'; } catch (e) { return false; }
 }
 function nyForced() { return nyAvailable() && setting('newyearDecor') !== false; }
-function nyShowRow(label) { return label !== 'Новогоднее оформление' || nyAvailable(); }
+function nyShowRow(label) { return label !== 'Новогоднее оформление' && label !== 'Шапочки' || nyAvailable(); }
 function nyRand(seed) {
 let s = seed >>> 0;
 return () => { s = (s + 0x6D2B79F5) >>> 0; let q = s; q = Math.imul(q ^ (q >>> 15), q | 1); q ^= q + Math.imul(q ^ (q >>> 7), q | 61); return ((q ^ (q >>> 14)) >>> 0) / 4294967296; };
@@ -23272,9 +23290,9 @@ addCss(`
             .vp-ny-splat svg { display: block; overflow: visible; transform-origin: 75px 75px; filter: drop-shadow(0 1.5px 2px rgba(0, 0, 0, .35)); }
             .vp-ny-splat .vp-s, .vp-ny-splat .vp-w { transform-box: fill-box; transform-origin: 50% 20%; }
             .vp-ny-splat .vp-dp { transform-box: fill-box; transform-origin: 50% 50%; }
-            html.vp-newyear .vp-avatar::after, html.vp-newyear .vp-msgs-ava:not(.vp-msgs-ava-sm)::after, html.vp-newyear .vp-club-ava::before { content: ""; position: absolute; z-index: 3; left: -4.6%; top: -45.5%; width: 125%; aspect-ratio: 240 / 232; transform: rotate(-16deg); transform-origin: 46.3% 40.5%; background: ${nyHat()} center / 100% 100% no-repeat; pointer-events: none; filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, .4)); }
-            html.vp-newyear .vp-club-ava { position: relative; overflow: visible; }
-            html.vp-newyear .vp-msgs-ava:not(.vp-msgs-ava-sm) { overflow: visible !important; }
+            html.vp-newyear.vp-ny-hats .vp-avatar::after, html.vp-newyear.vp-ny-hats .vp-msgs-ava:not(.vp-msgs-ava-sm)::after, html.vp-newyear.vp-ny-hats .vp-club-ava::before { content: ""; position: absolute; z-index: 3; left: -4.6%; top: -45.5%; width: 125%; aspect-ratio: 240 / 232; transform: rotate(-16deg); transform-origin: 46.3% 40.5%; background: ${nyHat()} center / 100% 100% no-repeat; pointer-events: none; filter: drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, .4)); }
+            html.vp-newyear.vp-ny-hats .vp-club-ava { position: relative; overflow: visible; }
+            html.vp-newyear.vp-ny-hats .vp-msgs-ava:not(.vp-msgs-ava-sm) { overflow: visible !important; }
             `);
 const layer = document.createElement('div');
 layer.className = 'vp-newyear-layer';
@@ -23282,6 +23300,7 @@ layer.setAttribute('aria-hidden', 'true');
 onDom(function newYearLayer() {
 if (!layer.isConnected) document.body.appendChild(layer);
 document.documentElement.classList.toggle('vp-newyear', nyForced());
+document.documentElement.classList.toggle('vp-ny-hats', setting('newyearHats') !== false);
 nyDriftMount();
 });
 setInterval(nyWatch, 1000);
