@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      3.9.9.10
+// @version      4.0.0
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -3152,18 +3152,30 @@ const p = el.closest('.' + SELECTORS.post);
 return !p || scope.has(p);
 }
 
-const domLog = [];
-let domSeq = 0, domFullSeq = 0;
+const domLog = [], tagLog = [];
+let domSeq = 0, domFullSeq = 0, tagSeq = 0, tagFullSeq = 0;
 function domLogPush(el) {
 if (!el || el.nodeType !== 1) return;
 domLog.push(el);
 domSeq++;
 if (domLog.length > 4000) domLog.splice(0, 1000);
 }
+function tagLogPush(el) {
+if (!el || el.nodeType !== 1) return;
+tagLog.push(el);
+tagSeq++;
+if (tagLog.length > 4000) tagLog.splice(0, 1000);
+}
 function domSince(st) {
 const base = domSeq - domLog.length, full = st.seq < 0 || st.seq < base || st.seq < domFullSeq;
 const roots = full ? [] : [...new Set(domLog.slice(st.seq - base))].filter(n => n.isConnected);
 st.seq = domSeq;
+return { full, roots };
+}
+function tagSince(st) {
+const base = tagSeq - tagLog.length, full = st.seq < 0 || st.seq < base || st.seq < tagFullSeq;
+const roots = full ? [] : [...new Set(tagLog.slice(st.seq - base))].filter(n => n.isConnected);
+st.seq = tagSeq;
 return { full, roots };
 }
 function domFind(scope, sel) {
@@ -3247,8 +3259,8 @@ tickCache = {};
 scope = null;
 const now = performance.now();
 if (full || now - lastFullTag > 5000) { full = true; lastFullTag = now; }
-if (full) domFullSeq = domSeq;
-const sc = full ? null : domSince(tagSt);
+if (full) { domFullSeq = domSeq; tagFullSeq = tagSeq; }
+const sc = full ? null : tagSince(tagSt);
 const part = sc && !sc.full && !domOutside && sc.roots.length <= 400 ? sc : null;
 tagSc = part;
 let probed = null;
@@ -3273,7 +3285,7 @@ if (!full && !tagFullT) tagFullT = setTimeout(() => { tagFullT = 0; domMut = tru
 dirtyPosts.clear();
 if (domOutside || !part) domOutsideN++;
 domOutside = false;
-if (full) tagSt.seq = domSeq;
+if (full) tagSt.seq = tagSeq;
 tagSc = null;
 tickCache = null;
 scope = null;
@@ -3361,7 +3373,7 @@ const isPostNode = n => n.nodeType === 1 && (n.tagName === 'ARTICLE' || n.classL
 function domOutsideRec(m) {
 const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
 if (el && el.closest('article, .' + SELECTORS.post)) return false;
-if (m.type !== 'childList') return true;
+if (m.type !== 'childList') return m.type === 'attributes' && lostVp(m);
 for (const n of m.addedNodes) if (!isPostNode(n)) return true;
 for (const n of m.removedNodes) if (!isPostNode(n)) return true;
 return false;
@@ -3371,9 +3383,19 @@ let any = false;
 for (const m of muts) {
 if (m.type === 'childList' && ![...m.addedNodes, ...m.removedNodes].some(n => !(n.classList && n.classList.contains('vp-sw-stage')))) continue;
 if (m.type === 'attributes' && !lostVp(m)) { domLogPush(m.target); continue; }
-if (m.type === 'characterData' && !/\p{Extended_Pictographic}/u.test(m.target.nodeValue || '')) { domLogPush(m.target.parentElement); continue; }
-if (m.type === 'childList') for (const n of m.addedNodes) if (n.nodeType === 1) domLogPush(n);
+if (m.type === 'characterData' && !/\p{Extended_Pictographic}/u.test(m.target.nodeValue || '')) {
+const parent = m.target.parentElement, post = parent && parent.closest('.' + SELECTORS.post);
+domLogPush(parent);
+if (post && !parent.closest('header, footer, a, button, time, [contenteditable]')) { tagLogPush(parent); dirtyPosts.add(post); any = true; }
+continue;
+}
+if (m.type === 'childList') for (const n of m.addedNodes) if (n.nodeType === 1) { domLogPush(n); tagLogPush(n); }
 any = true;
+if (m.type === 'characterData') {
+const parent = m.target.parentElement;
+if (parent && parent.closest('.' + SELECTORS.post) && !parent.closest('header, footer, a, button, time, [contenteditable]')) tagLogPush(parent);
+}
+if (m.type === 'attributes' || m.type === 'childList') tagLogPush(m.target);
 if (!domOutside && domOutsideRec(m)) domOutside = true;
 domLogPush(m.target.nodeType === 1 ? m.target : m.target.parentElement);
 const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
@@ -3702,46 +3724,14 @@ holder.innerHTML = `<svg id="vp-badge-defs" width="0" height="0" style="position
             </filter>
             <pattern id="vp-badge-rainbow" x="0" y="0" width="24" height="24" patternUnits="userSpaceOnUse">
             <g filter="url(#vp-badge-blur)">
-                <circle cx="4" cy="5" r="6" fill="#ff0044" opacity="1">
-                <animate attributeName="cx" values="4;8;4" dur="6s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="5;3;5" dur="5s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="6;7;6" dur="7s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="16" cy="7" r="6" fill="#ff8800" opacity="1">
-                <animate attributeName="cx" values="16;12;16" dur="5s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="7;9;7" dur="6s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="6;5;6" dur="5.5s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="8" cy="16" r="6.5" fill="#ffee00" opacity="1">
-                <animate attributeName="cx" values="8;10;8" dur="7s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="16;14;16" dur="4s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="6.5;7.5;6.5" dur="4.5s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="20" cy="14" r="5.5" fill="#00ff44" opacity="1">
-                <animate attributeName="cx" values="20;17;20" dur="4s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="14;16;14" dur="5.5s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="5.5;6.5;5.5" dur="6s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="3" cy="18" r="5" fill="#00ffff" opacity="1">
-                <animate attributeName="cx" values="3;6;3" dur="5.5s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="18;16;18" dur="6.5s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="5;6;5" dur="5s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="12" cy="3" r="5.5" fill="#2288ff" opacity="1">
-                <animate attributeName="cx" values="12;9;12" dur="6.5s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="3;6;3" dur="4.5s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="5.5;6.5;5.5" dur="5.5s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="21" cy="20" r="6" fill="#aa44ff" opacity="1">
-                <animate attributeName="cx" values="21;18;21" dur="4.5s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="20;18;20" dur="5s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="6;5;6" dur="6s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="6" cy="9" r="4.5" fill="#ff0088" opacity="1">
-                <animate attributeName="cx" values="6;9;6" dur="5s" repeatCount="indefinite"/>
-                <animate attributeName="cy" values="9;7;9" dur="6s" repeatCount="indefinite"/>
-                <animate attributeName="r" values="4.5;5.5;4.5" dur="4s" repeatCount="indefinite"/>
-                </circle>
+                <circle cx="4" cy="5" r="6" fill="#ff0044" opacity="1"/>
+                <circle cx="16" cy="7" r="6" fill="#ff8800" opacity="1"/>
+                <circle cx="8" cy="16" r="6.5" fill="#ffee00" opacity="1"/>
+                <circle cx="20" cy="14" r="5.5" fill="#00ff44" opacity="1"/>
+                <circle cx="3" cy="18" r="5" fill="#00ffff" opacity="1"/>
+                <circle cx="12" cy="3" r="5.5" fill="#2288ff" opacity="1"/>
+                <circle cx="21" cy="20" r="6" fill="#aa44ff" opacity="1"/>
+                <circle cx="6" cy="9" r="4.5" fill="#ff0088" opacity="1"/>
             </g>
             </pattern>
         </defs>
@@ -3757,7 +3747,15 @@ return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}"
 
 const SECRET_SALT = 'ITD_MOD_2026_SECRET_SALT_NEUROSFW';
 const VERIFICATION_STORAGE_KEY = 'itd_verified_users';
-const readVerified = () => { try { return JSON.parse(localStorage.getItem(VERIFICATION_STORAGE_KEY) || '{}') || {}; } catch (e) { return {}; } };
+let verifiedCache = null, verifiedRaw = null;
+const readVerified = () => {
+let raw = '{}';
+try { raw = localStorage.getItem(VERIFICATION_STORAGE_KEY) || '{}'; } catch (e) { }
+if (verifiedCache && raw === verifiedRaw) return verifiedCache;
+try { verifiedCache = JSON.parse(raw) || {}; } catch (e) { verifiedCache = {}; }
+verifiedRaw = raw;
+return verifiedCache;
+};
 let isVerifying = false;
 
 const QUARANTINE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -4426,7 +4424,7 @@ const globalStyles = addCss(`
 const styleBgCanvas = addCss(`
         .vp-bg-canvas {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
-            opacity: 0.2; pointer-events: none; transition: opacity .4s ease;
+            opacity: 0.2; pointer-events: none; transition: opacity .4s ease; will-change: transform;
         }
         .vp-bg-canvas.vp-bg-off { display: none; }
     `);
@@ -4510,8 +4508,8 @@ let bgGuest = null, bannerVideoGuest = '', bannerVideoGuestPos = 50, bannerVideo
 const BANNER_VIDEO_RE = /^[\w-]+(\/[\w-]+)*\.(mp4|webm|mov)$/i;
 const bannerVideoOwn = () => { const v = GM_getValue(acctKey('vp_banner_video'), ''); return BANNER_VIDEO_RE.test(v) ? v : ''; };
 const bannerVideoPos = () => { const v = Math.round(+GM_getValue(acctKey('vp_banner_video_pos'), 50)); return Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 50; };
-const bgShown = () => backgroundEnabled || nyForced();
-const effBg = () => bgGuest ? bgGuest.b : nyForced() ? 'snow' : backgroundStyle;
+const bgShown = () => backgroundEnabled;
+const effBg = () => bgGuest ? bgGuest.b : (backgroundEnabled && nyForced() && backgroundStyle !== 'custom') ? 'snow' : backgroundStyle;
 function setBgGuest(look) {
 const gv = showLooks && look && look.v || '';
 if (gv !== bannerVideoGuest) { bannerVideoGuest = gv; bannerVideoSync(); }
@@ -4555,6 +4553,7 @@ bgMedia.classList.toggle('vp-bg-off', !backgroundEnabled || !custom);
 const v = bgMedia.querySelector('video');
 if (v) { if (backgroundEnabled && custom) v.play().catch(() => { }); else v.pause(); }
 if (backgroundEnabled && custom && !bgMedia.firstChild) showBgMedia();
+if (typeof bgWake === 'function') bgWake();
 }
 updateBackgroundVisibility();
 const MATRIX_CHARS = '01アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン';
@@ -5149,6 +5148,7 @@ const slow = rainbow ? `hsl(${Math.round(h / 30) * 30}, 100%, ${dark ? 62 : 45}%
 root.cssText = `--vp-accent: ${slow}; --vp-on-accent: ${onAccentFor(slow, dark)}; scrollbar-color: color-mix(in srgb, ${slow} 55%, transparent) transparent;`;
 selection.cssText = `background: color-mix(in srgb, ${slow} 45%, transparent) !important;`;
 }
+if (currentStyle === 'rainbow' && typeof bgWake === 'function') bgWake();
 }
 const lookStyleEl = document.createElement('style');
 (function buildLookCss() {
@@ -5183,6 +5183,7 @@ out.push('html.vp-no-neon .vp-my-nick, html.vp-no-neon [data-vp-look], html.vp-n
 'html.vp-no-neon .vp-gal-ind { box-shadow: inset 0 0 0 1px var(--vp-accent) !important; }',
 'html.vp-no-neon .vp-nav-blob { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vp-accent) 32%, transparent) !important; }',
 'html.vp-no-neon .vp-portal { animation: none !important; filter: none !important; }');
+out.push('html.vp-looks .vp-club [data-vp-look], html.vp-looks .vp-club [data-vp-look] *, html.vp-looks .vp-top [data-vp-look], html.vp-looks .vp-top [data-vp-look] *, html.vp-looks .vp-top-win [data-vp-look], html.vp-looks .vp-top-win [data-vp-look] * { animation: none !important; }');
 lookStyleEl.textContent = out.join('\n');
 document.head.appendChild(lookStyleEl);
 })();
@@ -6400,17 +6401,19 @@ old: { file: 'miku.webp', r: 800 / 790, dx: '6%', cache: 'pal-miku@8' },
 new: { file: 'miku2.webp', r: 675 / 728, dx: '6%', k: 723 / 675, cache: 'pal-miku-2@3' },
 hall: { file: 'miku-hall-b.webp', r: 1086 / 1274, dx: '6%', k: 1214 / 1086, flip: true, tuck: 88, cache: 'pal-miku-hall@10' },
 hall2: { file: 'miku-hall2.webp', r: 1000 / 1336, dx: '0%', k: 1048 / 1000, cache: 'pal-miku-hall2@1' },
-bone: { file: 'miku-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 640, 48 / 996], cache: 'pal-miku-bone@2' }
+bone: { file: 'miku-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 640, 48 / 996], cache: 'pal-miku-bone@2' },
+xmas: { file: 'miku-xmas.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [76 / 1144, 96 / 996], cache: 'pal-miku-xmas@1' }
 } },
 teto: { key: 'palTeto', skinKey: 'palSkinTeto', skins: {
 old: { file: 'teto.webp', r: 776 / 734, dx: '6%', cache: 'pal-teto@8' },
 new: { file: 'teto2.webp', r: 675 / 565, dx: '0%', k: 723 / 675, cache: 'pal-teto-2@3' },
 hall: { file: 'teto-hall-b.webp', r: 1067 / 1144, dx: '0%', k: 1195 / 1067, noflip: true, tuck: 70, cache: 'pal-teto-hall@10' },
 hall2: { file: 'teto-hall2.webp', r: 951 / 1284, dx: '0%', k: 999 / 951, cache: 'pal-teto-hall2@1' },
-bone: { file: 'teto-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 606, 48 / 996], cache: 'pal-teto-bone@2' }
+bone: { file: 'teto-bone.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [48 / 606, 48 / 996], cache: 'pal-teto-bone@2' },
+xmas: { file: 'teto-xmas.webp', r: 0.9, dx: '0%', k: 1.4 * 996 / 900, full: [76 / 1183, 96 / 996], cache: 'pal-teto-xmas@1' }
 } }
 };
-const PAL_SKINS = [['old', 'Прыгает'], ['new', 'Кивает'], ['hall', 'Хеллоуин'], ['hall2', 'Хеллоуин v2'], ['bone', 'Косточка']];
+const PAL_SKINS = [['old', 'Прыгает'], ['new', 'Кивает'], ['hall', 'Хеллоуин'], ['hall2', 'Хеллоуин v2'], ['bone', 'Косточка'], ['xmas', 'Рождество']];
 const palSkin = id => { const v = GM_getValue(PALS[id].skinKey, setting('palSkin')); return PALS[id].skins[v] ? v : 'old'; };
 const palCfg = id => PALS[id].skins[palSkin(id)];
 const PAL_LOOKS = [
@@ -6556,7 +6559,7 @@ const SETTINGS = [
 { label: 'Подсветка аватарок', get: () => avatarGlowEnabled, set: v => { avatarGlowEnabled = v; paint(); }, key: 'avatarGlowEnabled' },
 { label: 'Подсветка постов', get: () => postBorderEnabled, set: v => { postBorderEnabled = v; paint(); }, key: 'postBorderEnabled' },
 { label: 'Заставка при входе', get: () => setting('introEnabled'), set: () => { }, key: 'introEnabled' },
-{ label: 'Новогоднее оформление', get: () => setting('newyearDecor'), set: () => { }, key: 'newyearDecor' },
+{ label: 'Новогоднее оформление', get: () => setting('newyearDecor'), set: () => { if (typeof nyForcedReset === 'function') nyForcedReset(); if (typeof updateBackgroundVisibility === 'function') updateBackgroundVisibility(); }, key: 'newyearDecor' },
 { label: 'Шапочки', get: () => setting('newyearHats'), set: v => document.documentElement.classList.toggle('vp-ny-hats', v), key: 'newyearHats' },
 { label: 'Размытый фон постов', get: () => postBlurEnabled, set: v => { postBlurEnabled = v; applyPostBlurSetting(); }, key: 'postBlurEnabled' },
 { label: 'Редактор при выборе картинок', get: () => setting('peOnPick'), set: () => { }, key: 'peOnPick' },
@@ -9566,6 +9569,39 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.0', '12 декабря 2026', [
+['Мику и Тето', 'В списке анимаций появилось «Рождество»'],
+['Ники и аватарки', 'Бейдж «проверенный» больше не тормозит страницу', [
+'Анимация бейджа убрана — на вид он такой же, но страница больше не перерисовывается каждый кадр',
+'На слабых компьютерах и при замедлении CPU интерфейс стал заметно отзывчивее'
+]],
+['Оформление и фон', 'Фон больше не грузит процессор впустую, когда выключен или стоит картинка/видео', [
+'Если фон выключен или выбран готовый фон-картинка/видео, мод больше не крутит анимацию впустую',
+'Новогодний снег больше не подменяет выключенный или кастомный фон — гирлянда, шапки и сугробы остались'
+]],
+['Посты', 'Выключенное стекло больше не оставляет размытие на карточках', [
+'Если стекло выключено, посты и комментарии больше не размывают фон — страница легче',
+'Цветные переходы на постах и в уведомлениях сглажены — без заметных полос'
+]],
+['Комментарии', 'Длинные ветки комментариев больше не подвешивают страницу', [
+'Строки комментариев больше не пересчитываются повторно после собственных сдвигов'
+]],
+['Боковое меню и плитки', 'Клуб ИТД X открывается быстрее и не дёргает страницу', [
+'Строки клуба подгружаются по мере прокрутки, а не все разом — открытие клуба больше не запрашивает всех сразу',
+'Стили ников в списке клуба больше не переливаются постоянно — на вид те же, но страницу не перерисовывают'
+]],
+['Сообщения', 'Личка стала легче', [
+'При проверке новых сообщений мод больше не перечитывает всю переписку заново — быстрее и меньше нагрузки'
+]],
+['ИТД Х', 'Длинная лента и профиль с баннером стали отзывчивее', [
+'Кнопки и подсказки у постов больше не пересчитываются заново на каждом изменении страницы — прокрутка длинной ленты легче',
+'Полоса прокрутки и затухание баннера больше не пересчитывают страницу на каждом кадре',
+'Мод больше не делает полный обход страницы из-за каждого изменения стиля — меньше перерасчётов',
+'Заглушки загрузки картинок больше не заставляют страницу перерисовываться каждый кадр',
+'Ники, аватарки и фон другого человека больше не пропадают при открытии его профиля',
+'Стало стабильнее: меньше ложных срабатываний после долгой работы, переключения вкладок и возврата со страницы'
+]]
+]],
 ['3.9.9.10', '5 декабря 2026', [
 ['ИТД Х', 'Перетаскивание картинки в новый пост: без дублей и висящей плашки', [
 'Картинка, брошенная в поле поста, больше не прикрепляется дважды',
@@ -11301,9 +11337,12 @@ state: a.id === OWNER_ID ? 'approved' : isRevoked ? 'revoked' : gone ? 'gone' : 
 look: gone ? undefined : looks.get(a.id) || undefined
 };
 }
-if (JSON.stringify(verifiedUsers) !== localStorage.getItem(VERIFICATION_STORAGE_KEY)) {
-localStorage.setItem(VERIFICATION_STORAGE_KEY, JSON.stringify(verifiedUsers));
+const json = JSON.stringify(verifiedUsers);
+if (json !== localStorage.getItem(VERIFICATION_STORAGE_KEY)) {
+localStorage.setItem(VERIFICATION_STORAGE_KEY, json);
 }
+verifiedCache = verifiedUsers;
+verifiedRaw = json;
 return verifiedUsers;
 }
 async function verifyApplyLocal() {
@@ -11757,12 +11796,24 @@ findAllMyNicks();
 markVerifiedUsers();
 avatarRefresh = markLooks;
 markLooks();
-onDom(function myNickAndAvatar() {
+let nickAt = 0, nickTimer = 0;
+function nickApply() {
 findAllMyAvatars();
 findAllMyNicks();
 markVerifiedUsers();
 markLooks();
+}
+onDom(function myNickAndAvatar() {
+if (document.hidden) return;
+const now = performance.now(), left = 800 - (now - nickAt);
+if (left > 0) {
+if (!nickTimer) nickTimer = setTimeout(() => { nickTimer = 0; nickAt = performance.now(); nickApply(); }, left);
+return;
+}
+nickAt = now;
+nickApply();
 });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { nickAt = 0; nickApply(); } });
 
 function replaceIcon() {
 let container = siteEl('logoContainer');
@@ -12053,17 +12104,32 @@ if (lose) lose.loseContext();
 if (soft) { perfLow = true; document.documentElement.classList.add('vp-glass-lite'); }
 }, 1200);
 })();
-let lastFrame = 0;
+var bgFrameOn = false, bgFrameReady = false;
+let lastFrame = 0, lastLookPaint = 0;
+function bgNeedFrame() {
+if (!bgFrameReady) return false;
+if (currentStyle === 'rainbow') return true;
+return bgShown() && effBg() !== 'custom';
+}
 function frame(t) {
-requestAnimationFrame(frame);
+if (!bgNeedFrame()) { bgFrameOn = false; return; }
+bgFrameOn = true;
 const gap = lastFrame ? t - lastFrame : 16.7;
 lastFrame = t;
 const dt = Math.min(3, gap / 50);
-if (currentStyle === 'rainbow') { stepHue(dt); paint(); }
+if (currentStyle === 'rainbow') { stepHue(dt); if (t - lastLookPaint > 45) { lastLookPaint = t; paint(); } }
 bgFrame(dt);
-}
-paint();
 requestAnimationFrame(frame);
+}
+function bgWake() {
+if (!bgFrameReady || bgFrameOn) return;
+bgFrameOn = true;
+lastFrame = 0;
+requestAnimationFrame(frame);
+}
+bgFrameReady = true;
+paint();
+bgWake();
 
 var canvasRO = new ResizeObserver(resizeCanvas);
 canvasRO.observe(canvas);
@@ -13399,7 +13465,8 @@ const msgHasImg = m => !!(m && (m.img || (m.imgs && m.imgs.length)));
 const msgPlainOf = m => { const x = String(m && m.text || ''), q = msgQuoteOf(x, msgHasImg(m)); return msgUnmark(q ? q.rest : x); };
 const msgBodyText = m => { const x = String(m && m.text || ''), q = msgQuoteOf(x, msgHasImg(m)); return q ? q.rest || (q.fwd ? 'Пересланное сообщение' : 'Ответ') : msgUnmark(x); };
 const msgPreview = m => { const t = msgBodyText(m); return m.imgs && m.imgs.length > 1 ? `${m.imgs.length} фото` + (t ? ' · ' + t : '') : m.img ? (t || 'Фото') : t; };
-const msgNet = { keys: new Map(), vols: [], me: null, pairs: new Map(), conv: new Map(), syncing: null, blocks: {} };
+const msgNet = { keys: new Map(), vols: [], me: null, pairs: new Map(), conv: new Map(), syncing: null, blocks: {}, dec: new Map() };
+const msgVolUid = Object.assign({}, GM_getValue('vp_msg_volkey', {}) || {});
 const MSG_SHARE_MS = 2000, MSG_DONE_MS = 700, MSG_WARM_MS = 5 * 60e3, MSG_STAMP_KEY = 'vp_msg_sync';
 const MSG_READ_KEY = netKey('/api/posts/' + MSG_POST_ID + '/comments', 'GET');
 const MSG_PATCH_KEY = netKey('/api/comments/00000000-0000-0000-0000-000000000000', 'PATCH');
@@ -13487,13 +13554,18 @@ hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 })().catch(() => null));
 return msgNet.pairs.get(uid);
 }
-async function msgOpenRec(key, rec) {
+async function msgOpenRec(key, rec, ck) {
+if (ck) {
+const hit = msgNet.dec.get(ck);
+if (hit) return hit === 1 ? null : Object.assign({}, hit);
+}
+let out = null;
 try {
 const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: rec.slice(0, 12) }, key, rec.slice(12)));
-const out = { ts: ((pt[0] << 24) >>> 0) + (pt[1] << 16) + (pt[2] << 8) + pt[3], sup: !!(pt[4] & 1) };
-if (pt[4] & 8) { out.svc = pt.slice(5); out.text = ''; return out; }
-if (pt[4] & ~7 || (pt[4] & 4 && !(pt[4] & 2))) { out.text = 'Сообщение из новой версии ИТД X — обнови мод, чтобы его увидеть'; return out; }
-if (pt[4] & 2 && pt.length >= 22) {
+out = { ts: ((pt[0] << 24) >>> 0) + (pt[1] << 16) + (pt[2] << 8) + pt[3], sup: !!(pt[4] & 1) };
+if (pt[4] & 8) { out.svc = pt.slice(5); out.text = ''; }
+else if (pt[4] & ~7 || (pt[4] & 4 && !(pt[4] & 2))) { out.text = 'Сообщение из новой версии ИТД X — обнови мод, чтобы его увидеть'; }
+else if (pt[4] & 2 && pt.length >= 22) {
 const imgs = [{ ext: pt[5], id: bytesToUuid(pt.slice(6, 22)) }];
 let o = 22;
 if (pt[4] & 4 && pt.length > 22) {
@@ -13504,8 +13576,9 @@ for (let j = 0; j < k && o + 17 <= pt.length; j++, o += 17) imgs.push({ ext: pt[
 out.img = imgs[0]; out.imgs = imgs; out.text = td.decode(pt.slice(o));
 }
 else out.text = td.decode(pt.slice(5));
+} catch (e) { out = null; }
+if (ck) msgNet.dec.set(ck, out ? Object.assign({}, out) : 1);
 return out;
-} catch (e) { return null; }
 }
 async function msgComments() {
 const ca = msgNet.cache || (msgNet.cache = { byId: new Map(), full: 0, dirty: false, light: true, pages: 1 });
@@ -13574,7 +13647,7 @@ if (o.startsWith('ITDXC1 ')) callNote = { cid: c.id, list: o.slice(7).split(' ')
 }
 const changed = [...keys].some(([id, k]) => !msgNet.keys.get(id) || msgNet.keys.get(id).pubText !== k.pubText) || keys.size !== msgNet.keys.size;
 msgNet.keys = keys; msgNet.vols = vols.sort((x, y) => x.seq - y.seq); msgNet.callNote = callNote;
-if (changed) msgNet.pairs.clear();
+if (changed) { msgNet.pairs.clear(); msgNet.dec.clear(); }
 if (!msgNet.me) await msgLoadMe();
 await msgDecryptAll();
 try { callCheck(); } catch (e) { logErr('звонок', e); }
@@ -13629,6 +13702,7 @@ let pk8;
 try { pk8 = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(16, 28) }, await pwKey(pw, raw.slice(0, 16)), raw.slice(28))); }
 catch (e) { throw new Error('Неверный пароль'); }
 await msgRemember(id, pk8, k.pubText);
+msgNet.dec.clear();
 await msgDecryptAll();
 }
 async function msgDecryptAll() {
@@ -13642,15 +13716,30 @@ if (!conv.has(uid)) conv.set(uid, []);
 conv.get(uid).push({ dir, ...m, _v: v, _i: i });
 };
 const others = [...msgNet.keys.keys()].filter(id => id !== me.id), cands = msgNet.keys.has(me.id) ? [...others, me.id] : others;
+const meKey = (me.id || '') + '|';
+let volDirty = false;
 for (const v of msgNet.vols) {
 let recs;
 try { recs = volRecs(v); } catch (e) { continue; }
+const sig = i => v.cid + '|' + i + '|';
 if (v.author === me.id) {
-for (const [i, r] of recs.entries()) for (const uid of cands) { const k = await msgPair(uid), m = k && await msgOpenRec(k, r); if (m) { add(uid, 'out', m, v, i); break; } }
+const saved = msgVolUid[v.cid], order = saved ? [saved, ...cands.filter(u => u !== saved)] : cands;
+for (const [i, r] of recs.entries()) {
+const s = sig(i) + r.length + '|' + r[0] + '|' + r[r.length - 1];
+for (const uid of order) {
+const k = await msgPair(uid), m = k && await msgOpenRec(k, r, meKey + uid + '|' + s);
+if (m) { add(uid, 'out', m, v, i); if (msgVolUid[v.cid] !== uid) { msgVolUid[v.cid] = uid; volDirty = true; } break; }
+}
+}
 } else {
 const k = await msgPair(v.author);
-if (k) for (const [i, r] of recs.entries()) { const m = await msgOpenRec(k, r); if (m) add(v.author, 'in', m, v, i); }
+if (k) for (const [i, r] of recs.entries()) { const s = sig(i) + r.length + '|' + r[0] + '|' + r[r.length - 1]; const m = await msgOpenRec(k, r, meKey + v.author + '|' + s); if (m) add(v.author, 'in', m, v, i); }
 }
+}
+if (volDirty) {
+const keep = {};
+for (const v of msgNet.vols) if (msgVolUid[v.cid]) keep[v.cid] = msgVolUid[v.cid];
+GM_setValue('vp_msg_volkey', keep);
 }
 const recBlocks = {}, blockedMe = new Map(), local = msgBlocks(), blocks = Object.assign({}, local);
 conv.forEach((list, uid) => list.forEach(m => {
@@ -16227,8 +16316,9 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && trayS.pop)
 onDom(function trayMount() {
 const comp = trayComposer();
 if (!comp) return;
-const btn = trayPubBtn(comp);
+const btn = trayS.pub && comp.contains(trayS.pub) ? trayS.pub : trayPubBtn(comp);
 if (!btn) return;
+trayS.pub = btn;
 if (trayS.comp !== comp) {
 trayS.comp = comp;
 trayS.dirty = false;
@@ -16241,23 +16331,28 @@ if (trayS.mo) trayS.mo.disconnect();
 trayS.mo = new MutationObserver(trayWatch);
 trayS.mo.observe(ce, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'data-url'] });
 }
-btn.classList.add('vp-pub');
-btn.parentElement.classList.add('vp-pub-wrap');
-const row = btn.parentElement.parentElement, el = trayEnsureEl();
+if (!btn.classList.contains('vp-pub')) btn.classList.add('vp-pub');
+if (btn.parentElement && !btn.parentElement.classList.contains('vp-pub-wrap')) btn.parentElement.classList.add('vp-pub-wrap');
+const row = btn.parentElement && btn.parentElement.parentElement, el = trayS.el || trayEnsureEl();
+const attach = trayS.attach && comp.contains(trayS.attach) ? trayS.attach : comp.querySelector('button[title="Добавить изображение"]');
+trayS.attach = attach;
+if (performance.now() - badgeAt > 8000) draftBadge();
+const armed = trayS.items.length > 0 && !trayS.busy;
+const btnOk = !attach || (trayS.btn && trayS.btn.isConnected && trayS.btn.parentElement === attach.parentElement && trayS.btn.className === attach.className + ' vp-dr-btn');
+if (trayS.comp === comp && trayS.pub === btn && trayS.ce === ce && el && el.isConnected && el.nextElementSibling === row && (!trayS.items.length || el.childElementCount) && comp.classList.contains('vp-armed') === armed && btnOk && btn.classList.contains('vp-pub') && btn.parentElement && btn.parentElement.classList.contains('vp-pub-wrap')) return;
 if (el.nextElementSibling !== row && !(trayS.bar && el.nextElementSibling === trayS.bar)) row.parentElement.insertBefore(el, row);
 if (!el.childElementCount && trayS.items.length) trayRender();
-const attach = comp.querySelector('button[title="Добавить изображение"]');
 if (attach) {
 if (!trayS.btn) {
 trayS.btn = peEl('button', null, { type: 'button', title: 'Черновики', html: draftIcon });
 trayS.btn.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); if (trayS.pop) draftClosePop(); else draftOpen(trayS.btn); });
 draftBadge();
 }
-trayS.btn.className = attach.className + ' vp-dr-btn';
+const cls = attach.className + ' vp-dr-btn';
+if (trayS.btn.className !== cls) trayS.btn.className = cls;
 if (trayS.btn.parentElement !== attach.parentElement) attach.parentElement.appendChild(trayS.btn);
 }
-comp.classList.toggle('vp-armed', trayS.items.length > 0 && !trayS.busy);
-if (performance.now() - badgeAt > 8000) draftBadge();
+comp.classList.toggle('vp-armed', armed);
 });
 addCss(`
         .vp-tray { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
@@ -20280,7 +20375,7 @@ const postDesignStyle = addCss(`
         article[data-alice-water-anchor-kind="post"] { margin-bottom: var(--vp-post-gap) !important; }
         article.vp-post {
             background: var(--block-bg);
-            backdrop-filter: var(--vp-glass-filter, blur(4px)) !important;
+            backdrop-filter: var(--vp-glass-filter, none) !important;
             --vp-card-r: var(--vp-r-card);
             --vp-ink: var(--text-primary, #fff);
             border-radius: var(--vp-card-r) !important;
@@ -20310,7 +20405,7 @@ const postDesignStyle = addCss(`
             mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
         }
         .vp-cm-col { background: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border-radius: 0 !important; }
-        .vp-cm { backdrop-filter: var(--vp-glass-filter, blur(4px)); }
+        .vp-cm { backdrop-filter: var(--vp-glass-filter, none); }
         .vp-tabs, .vp-psort, .vp-compose { --vp-ring: color-mix(in srgb, var(--text-primary, #fff) 8%, transparent); background: var(--block-bg) !important; backdrop-filter: var(--vp-glass-filter, none); -webkit-backdrop-filter: var(--vp-glass-filter, none); box-shadow: 0 8px 20px rgba(0, 0, 0, .2), inset 0 0 0 1px var(--vp-ring) !important; }
         .vp-compose { border-radius: var(--vp-r-card) !important; }
         body:has(.vp-solo-card) .vp-comments-sheet { border-top: 0 !important; }
@@ -20981,6 +21076,14 @@ const designStyle = addCss(`
             --vp-edge-a: rgba(var(--vp-emoji), .22); --vp-edge-b: rgba(var(--vp-emoji), .22);
             transition: --vp-tint 0.25s ease !important;
         }
+        html:not(.vp-glass) .vp-emoji-tint, html.vp-glass-lite .vp-emoji-tint {
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='96' height='96' filter='url(%23n)' opacity='.03'/%3E%3C/svg%3E"),
+                linear-gradient(105deg,
+                    rgba(var(--vp-emoji), var(--vp-tint)) 0%,
+                    rgba(var(--vp-emoji), calc(var(--vp-tint) * 0.4)) 45%,
+                    rgba(var(--vp-emoji), calc(var(--vp-tint) * 0.1)) 100%) !important;
+            background-size: 96px 96px, auto !important;
+        }
         .vp-emoji-tint:not(article) { border: 1px solid rgba(var(--vp-emoji), 0.22) !important; }
         .vp-ava-tint { position: relative; isolation: isolate; }
         .vp-ava-tint-bg { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; z-index: -1; pointer-events: none; }
@@ -21508,7 +21611,7 @@ const fx = addCss(`
         .vp-nick-tail-moved { display: none !important; }
         .vp-nick-large .vp-nick-text + .mod-badge-voronoi { margin-left: 5px !important; }
         .vp-nick-large .mod-badge-voronoi, .vp-nick-large .mod-badge-verify { vertical-align: -0.08em !important; }
-        :has(> .mod-badge-verify), :has(> .mod-badge-voronoi) { flex-wrap: nowrap !important; }
+        :is(.vp-nick, .vp-nick *):has(> .mod-badge-verify), :is(.vp-nick, .vp-nick *):has(> .mod-badge-voronoi) { flex-wrap: nowrap !important; }
         [data-vp-stack] { grid-template-columns: minmax(0, 1fr) !important; row-gap: 14px !important; }
         [data-vp-stack] > * { grid-area: auto !important; grid-column: 1 / -1 !important; }
         .vp-nav-blob > i { display: none; }
@@ -21587,7 +21690,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || softLoad;
 let glassEnabled = GM_getValue('glassEnabled', true);
 const glassCss = document.createElement('style');
 document.head.appendChild(glassCss);
-let glassSheets = -1, glassSel = '', glassFullAt = 0;
+let glassSheets = -1, glassSel = '', glassFullAt = -1e9;
 const glassPer = new WeakMap();
 function collectGlass() {
 if (document.styleSheets.length === glassSheets) return;
@@ -21637,9 +21740,16 @@ let floatAt = 0;
 let floatTimer = 0;
 const floatRoots = new Set();
 let floatOver = true;
+let lastScrollAt = 0, scrollFullT = 0;
+addEventListener('scroll', () => {
+lastScrollAt = performance.now();
+clearTimeout(scrollFullT);
+scrollFullT = setTimeout(() => { floatOver = true; if (!floatTimer) floatTimer = setTimeout(glassFloatingRun, 120); }, 350);
+}, { passive: true, capture: true });
 const floatDeep = r => r !== document.body && r !== document.documentElement && r.id !== 'root' && !r.querySelector('.' + SELECTORS.post);
 function glassFloatingRun() {
 floatTimer = 0;
+if (performance.now() - lastScrollAt < 300) { floatOver = true; floatRoots.clear(); return; }
 const fresh = { nodes: [...floatRoots].filter(n => n.isConnected), over: floatOver };
 floatRoots.clear();
 floatOver = false;
@@ -21647,7 +21757,8 @@ if (!glassEnabled || !glassSel) return;
 floatAt = performance.now();
 const sel = `:is(${glassSel}), [style*="--block-bg"], [style*="--modal-bg"], [style*="--glass-bg"]`;
 let found;
-if (fresh.over || floatAt - glassFullAt > 8000) {
+const scrolling = floatAt - lastScrollAt < 250;
+if ((fresh.over || floatAt - glassFullAt > 15000) && !scrolling) {
 glassFullAt = floatAt;
 found = document.querySelectorAll(sel);
 } else {
@@ -21672,7 +21783,7 @@ if (outer && !outer.classList.contains('vp-float') && getComputedStyle(outer).ba
 });
 }
 onDomScoped(function glassFloating(sc) {
-if (sc.full) floatOver = true;
+if (sc.full && performance.now() - glassFullAt > 15000) floatOver = true;
 else for (const r of sc.roots) { if (floatRoots.size >= 600) { floatOver = true; break; } floatRoots.add(r); }
 const wait = 120 - (performance.now() - floatAt);
 if (wait > 0) { if (!floatTimer) floatTimer = setTimeout(glassFloatingRun, wait); return; }
@@ -21690,9 +21801,11 @@ if (sheet && !sheet.classList.contains('vp-comments-sheet')) sheet.classList.add
 
 onDomScoped(function composeMark(sc) {
 for (const ce of domFind(sc, '[contenteditable="true"][data-placeholder]')) {
+const cached = ce._vpCompose;
+if (cached && cached.isConnected && cached.classList.contains('vp-compose')) continue;
 if (!/Что нового/i.test(ce.dataset.placeholder) || ce.closest('.vp-comments-sheet, .vp-msgs, [role="dialog"], article')) continue;
 for (let p = ce.parentElement, i = 0; p && p !== document.body && i < 6; p = p.parentElement, i++) {
-if (getComputedStyle(p).backgroundColor !== 'rgba(0, 0, 0, 0)') { p.classList.add('vp-compose'); break; }
+if (getComputedStyle(p).backgroundColor !== 'rgba(0, 0, 0, 0)') { p.classList.add('vp-compose'); ce._vpCompose = p; break; }
 }
 }
 }, true);
@@ -22193,7 +22306,7 @@ patched.__vpSlot = true;
 proto.getBoundingClientRect = patched;
 })();
 var holdMoved = 0;
-let holdEl = null, holdTop = 0, holdQueued = false, holdPause = false;
+let holdEl = null, holdTop = 0, holdQueued = false, holdPause = false, holdPickT = 0;
 function holdPick() {
 const list = [...document.querySelectorAll('.vp-post-slot')].filter(s => !s.closest('article'));
 let lo = 0, hi = list.length;
@@ -22220,12 +22333,15 @@ for (const m of muts) if (m.target.classList && m.target.classList.contains('vp-
 addEventListener('scroll', () => {
 if (holdQueued) return;
 holdQueued = true;
-requestAnimationFrame(() => { holdQueued = false; holdKeep(); if (!feedJob) holdPick(); });
+requestAnimationFrame(() => {
+holdQueued = false; holdKeep();
+if (!feedJob && performance.now() - holdPickT > 150) { holdPickT = performance.now(); holdPick(); }
+});
 }, { passive: true });
 addEventListener('resize', () => { holdEl = null; });
 const commentLists = new WeakSet();
 const commentRowsOf = content => [...content.children].filter(r => r.style.transform.startsWith('translateY('));
-function commentLayout(content, seen) {
+function commentLayout(content, seen, state) {
 const rows = commentRowsOf(content);
 if (!rows.length) return;
 const at = rows.map(r => parseFloat(r.style.transform.slice(11)) || 0), tall = rows.map(r => r.getBoundingClientRect().height);
@@ -22241,17 +22357,25 @@ if (seen.has(r)) grown += tall[i] - seen.get(r);
 seen.set(r, tall[i]);
 });
 const total = parseFloat(content.style.height) || 0, want = Math.max(total + grown, y + tall[tall.length - 1]);
-moves.forEach(([r, v]) => { r.style.transform = `translateY(${v}px)`; });
-if (Math.abs(want - total) > .5) content.style.height = want + 'px';
+moves.forEach(([r, v]) => { r.style.transform = `translateY(${v}px)`; state.applied.set(r, r.style.transform); });
+if (Math.abs(want - total) > .5) { content.style.height = want + 'px'; state.h = content.style.height; }
 }
 function commentWatch(list) {
 const content = list.firstElementChild;
 if (!content || commentLists.has(content)) return;
 commentLists.add(content);
-const seen = new WeakMap(), run = () => commentLayout(content, seen);
+const seen = new WeakMap(), state = { applied: new WeakMap(), h: content.style.height }, run = () => commentLayout(content, seen, state);
 const sizes = new ResizeObserver(run), watch = () => commentRowsOf(content).forEach(r => sizes.observe(r));
 new MutationObserver(muts => {
-if (!muts.some(m => m.target === content || m.target.parentElement === content)) return;
+const relevant = muts.some(m => {
+if (m.type === 'childList') return m.target === content || m.target.parentElement === content;
+if (m.type === 'attributes') {
+if (m.target === content) return content.style.height !== state.h;
+if (m.target.parentElement === content) return m.target.style.transform !== (state.applied.get(m.target) || '');
+}
+return false;
+});
+if (!relevant) return;
 watch();
 run();
 }).observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
@@ -22466,7 +22590,15 @@ if (Date.now() < nyEnd) return true;
 }
 try { return localStorage.getItem('vp-newyear') === '1'; } catch (e) { return false; }
 }
-function nyForced() { return nyAvailable() && setting('newyearDecor') !== false; }
+var nyForcedAt = 0, nyForcedVal = false;
+function nyForced() {
+const now = Date.now();
+if (now - nyForcedAt < 1000) return nyForcedVal;
+nyForcedAt = now;
+nyForcedVal = nyAvailable() && setting('newyearDecor') !== false;
+return nyForcedVal;
+}
+function nyForcedReset() { nyForcedAt = 0; }
 function nyShowRow(label) { return label !== 'Новогоднее оформление' && label !== 'Шапочки' || nyAvailable(); }
 function nyRand(seed) {
 let s = seed >>> 0;
@@ -23482,12 +23614,12 @@ const galStyle = addCss(`
             scrollbar-width: none; overscroll-behavior-x: contain; }
         .vp-gal-strip::-webkit-scrollbar { display: none; }
         .vp-gal-slide { position: relative; flex: 0 0 100%; height: 100%; scroll-snap-align: start; }
-        .vp-gal-slide.vp-wait, .vp-gal-slide.vp-fail, .vp-media-wait, .vp-media-fail { background: rgba(128,128,128,.14); }
+        .vp-gal-slide.vp-wait, .vp-gal-slide.vp-fail, .vp-media-wait, .vp-media-fail { background: rgba(128,128,128,.14); contain: paint; }
         .vp-gal-slide.vp-wait > img, .vp-gal-slide.vp-fail > img, .vp-media-wait > img, .vp-media-fail > img { opacity: 0; }
         .vp-media-rel { position: relative; }
-        .vp-gal-slide.vp-wait::before, .vp-media-wait::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-            background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.09) 50%, transparent 70%) 0 0 / 250% 100%;
-            animation: vpGalShine 1.4s linear infinite; }
+        .vp-gal-slide.vp-wait::before, .vp-media-wait::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 350%; pointer-events: none;
+            background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.09) 50%, transparent 70%) 0 0 / 71.4286% 100%;
+            animation: vpGalShine .93s linear infinite; will-change: transform; }
         .vp-gal-slide.vp-wait::after, .vp-media-wait::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px;
             border-radius: 50%; border: 2.5px solid rgba(255,255,255,.18); border-top-color: rgba(255,255,255,.75);
             animation: vpGalSpin .8s linear infinite; pointer-events: none; }
@@ -23496,7 +23628,7 @@ const galStyle = addCss(`
             background: no-repeat center top / 30px 30px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a8a8a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Cpath d='m3 16 5-5 4 4'/%3E%3Cpath d='m14 13 2-2 5 5'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E");
             transform: translateY(-50%); }
         .vp-gal-slide.vp-fail, .vp-media-fail { cursor: pointer; }
-        @keyframes vpGalShine { from { background-position: 125% 0; } to { background-position: -125% 0; } }
+        @keyframes vpGalShine { from { transform: translateX(-71.4286%); } to { transform: translateX(0); } }
         @keyframes vpGalSpin { to { transform: rotate(360deg); } }
         .vp-gal-slide > img, .vp-gal-slide > video { display: block; width: 100%; height: 100%; object-fit: contain; background: #000; }
         .vp-gal-count { position: absolute; right: 8px; top: 8px; padding: 3px 8px; border-radius: 10px; font-size: 12px; font-weight: 600;
@@ -24506,6 +24638,7 @@ const card = b.parentElement, menu = b._vpMenu;
 if (!card || !menu || !menu.isConnected) return null;
 const cr = card.getBoundingClientRect(), mr = menu.getBoundingClientRect();
 if (!mr.width) return null;
+b._vpMenuKey = Math.round(mr.top) + ':' + Math.round(mr.left) + ':' + Math.round(mr.width) + ':' + Math.round(mr.height);
 const top = Math.round(mr.top - cr.top + (mr.height - 32) / 2) + 'px', right = Math.round(cr.right - mr.left + 2) + 'px';
 const row = menu.parentElement && menu.parentElement.querySelector(':scope > .' + SELECTORS.nickRow);
 const need = row ? Math.max(0, Math.round(row.getBoundingClientRect().right - (cr.right - parseFloat(right) - b.offsetWidth) + 8)) + 'px' : null;
@@ -24517,6 +24650,7 @@ if (row && row.style.paddingRight !== need) row.style.paddingRight = need;
 function placeRefresh(list) { [...list].map(placeRefreshRead).forEach(w => w && w()); }
 addEventListener('resize', () => placeRefresh(document.querySelectorAll('.vp-post-tools')));
 const postHeadRow = h => [...h.children].find(c => c.querySelector(PROFILE_LINK)) || h.firstElementChild;
+const toolsDone = new WeakSet();
 onDom(function postToolButtons() {
 if (!myUsername) return;
 const shown = [...document.querySelectorAll('.vp-post-tools')], added = new Map();
@@ -24525,13 +24659,26 @@ if (b._vpMenu && !b._vpMenu.isConnected) {
 const h = b.parentElement && b.parentElement.querySelector('header'), row = h && postHeadRow(h);
 b._vpMenu = row && [...row.children].reverse().find(c => c.querySelector('svg') && !c.matches('.' + SELECTORS.nickRow + ', a, .vp-post-tools'));
 }
+if (!b._vpMenu || !b._vpMenu.isConnected) return;
+const mr = b._vpMenu.getBoundingClientRect();
+if (b._vpMenuKey !== Math.round(mr.top) + ':' + Math.round(mr.left) + ':' + Math.round(mr.width) + ':' + Math.round(mr.height)) placeRefresh([b]);
 });
 const me = myUsername.toLowerCase();
-document.querySelectorAll('header').forEach(h => {
+document.querySelectorAll('article header, .vp-post:not(article) header, .vp-solo-card header').forEach(h => {
+let card = h.closest('article') || h.closest('.vp-post, .vp-solo-card');
+if (!card) {
+for (let p = h.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+if (p.querySelector(':scope > footer')) { card = p; break; }
+}
+}
+if (!card || added.has(card) || card.closest('.vp-msgs, .vp-gal')) return;
+if (toolsDone.has(card)) {
+if (card.querySelector(':scope > .vp-post-tools')) return;
+toolsDone.delete(card);
+}
+if (card.querySelector(':scope > .vp-post-tools') || !card.querySelector('footer')) return;
 const row = postHeadRow(h);
 if (!row) return;
-const card = h.closest('article') || h.closest('div:has(> footer)') || (h.parentElement && h.parentElement.closest('div:has(footer)'));
-if (!card || added.has(card) || card.querySelector(':scope > .vp-post-tools') || !card.querySelector('footer') || card.closest('.vp-msgs, .vp-gal')) return;
 const link = h.querySelector(PROFILE_LINK) || card.querySelector(PROFILE_LINK);
 const user = link && loginOf(link.getAttribute('href'));
 if (!user) return;
@@ -24574,11 +24721,12 @@ b._vpT = setTimeout(() => { b.innerHTML = icon(act); b.title = title; }, 1400);
 copyTool('link', 'Скопировать ссылку', () => copyText(`${location.origin}/@${user}/post/${id}`));
 box._vpMenu = menu;
 added.set(card, box);
+toolsDone.add(card);
 });
 const loose = [...added.keys()].filter(card => getComputedStyle(card).position === 'static');
 loose.forEach(card => { card.style.position = 'relative'; });
 added.forEach((box, card) => card.appendChild(box));
-placeRefresh([...shown, ...added.values()]);
+if (added.size) placeRefresh([...added.values()]);
 });
 
 const TOAST_MS = 7000;
@@ -24707,7 +24855,7 @@ linkHl.add(r);
 }
 }
 onDom(function linksScan() {
-if (performance.now() - linksAt < 500) return;
+if (performance.now() - linksAt < 1200) return;
 linksAt = performance.now();
 scanLinks();
 });
@@ -24847,7 +24995,7 @@ if (!linksDirty && ++linksIdle < 10) return;
 linksIdle = 0;
 linksDirty = false;
 try { joinProfilePostLinks(); linkifyProfilePosts(); } catch (e) { linksDirty = true; }
-}, 1500);
+}, 3000);
 
 document.addEventListener('click', e => {
 if (e.button || !linkNodes.size || e.target.closest('a, button, input, textarea')) return;
@@ -24876,27 +25024,44 @@ if (!linkMoveQ) { linkMoveQ = true; requestAnimationFrame(linkMoveFrame); }
 }, { passive: true });
 
 let bannerQueued = false;
+let bannerEl = null, bannerImg = null, bannerVid = null, bannerBar = null, bannerOff = '', bannerAt = 0;
+function bannerRefresh() {
+bannerEl = siteEl('banner');
+bannerImg = bannerEl && bannerEl.querySelector(':scope > img[alt="Banner"]');
+bannerVid = bannerEl && bannerEl.querySelector(':scope > .vp-banner-video');
+bannerBar = bannerEl && bannerEl.querySelector(':scope > .' + SELECTORS.bannerButtons);
+}
 function bannerDepth() {
 bannerQueued = false;
-const banner = siteEl('banner');
-const img = banner && banner.querySelector(':scope > img[alt="Banner"]');
-if (!img || bannerEdit.img) return;
-bannerVideoSync();
+if (!bannerEl || !bannerEl.isConnected || !bannerImg || !bannerImg.isConnected) bannerRefresh();
+const banner = bannerEl, img = bannerImg;
+if (!banner || !img || bannerEdit.img) return;
 if (!banner.classList.contains('vp-depth')) banner.classList.add('vp-depth');
 const r = banner.getBoundingClientRect();
 if (r.bottom < -40 || r.top > innerHeight) return;
 const past = Math.max(0, -r.top);
-const tf = '', op = String(Math.max(.25, 1 - past / (r.height * 1.4)).toFixed(2));
-const bar = banner.querySelector(':scope > .' + SELECTORS.bannerButtons);
-const off = bar ? Math.max(0, Math.round(img.getBoundingClientRect().top - r.top)) + 'px' : '';
-for (const el of [img, banner.querySelector(':scope > .vp-banner-video')].filter(Boolean)) {
-if (el.style.transform !== tf) el.style.transform = tf;
-if (el.style.opacity !== op) el.style.opacity = op;
+const op = String(Math.max(.25, 1 - past / (r.height * 1.4)).toFixed(2));
+for (const el of [img, bannerVid]) if (el && el.isConnected && el.style.opacity !== op) el.style.opacity = op;
 }
-if (bar && bar.style.getPropertyValue('--vp-bar-top') !== off) bar.style.setProperty('--vp-bar-top', off);
+function bannerDepthDom() {
+const now = performance.now();
+if (bannerEl && bannerImg && bannerEl.isConnected && bannerImg.isConnected && now - bannerAt < 250) return;
+bannerAt = now;
+bannerRefresh();
+if (!bannerEl || !bannerImg || bannerEdit.img) return;
+bannerVideoSync();
+if (!bannerEl.classList.contains('vp-depth')) bannerEl.classList.add('vp-depth');
+const r = bannerEl.getBoundingClientRect();
+if (r.bottom < -40 || r.top > innerHeight) return;
+const off = bannerBar ? Math.max(0, Math.round(bannerImg.getBoundingClientRect().top - r.top)) + 'px' : '';
+if (off !== bannerOff) {
+bannerOff = off;
+if (bannerBar) bannerBar.style.setProperty('--vp-bar-top', off);
+}
+bannerDepth();
 }
 addEventListener('scroll', () => { if (!bannerQueued) { bannerQueued = true; requestAnimationFrame(bannerDepth); } }, { capture: true, passive: true });
-onDom(function bannerDepthDom() { bannerDepth(); });
+onDom(bannerDepthDom);
 
 function bannerFx() {
 const banner = siteEl('banner'), row = siteEl('bannerButtons');
@@ -26039,7 +26204,7 @@ addCss(`
         .vp-psb-t { position: absolute; left: 50%; top: 0; width: 6px; margin-left: -3px; border-radius: 6px; background: color-mix(in srgb, var(--vp-accent, #fff) 55%, transparent); transition: width .15s ease, margin-left .15s ease, background .15s ease; }
         .vp-psb:hover .vp-psb-t, .vp-psb.vp-drag .vp-psb-t { width: 10px; margin-left: -5px; background: color-mix(in srgb, var(--vp-accent, #fff) 80%, transparent); }
         `);
-let psbX = null, psbRaf = 0, psbDrag = null, psbLen = 0, psbRange = 0, psbLast = 0, psbT = 0;
+let psbX = null, psbRaf = 0, psbDrag = null, psbLen = 0, psbRange = 0, psbLast = 0, psbT = 0, psbSH = 0;
 function psbWanted() {
 const cl = document.documentElement.classList;
 return cl.contains('vp-pals-r') && !cl.contains('vp-on-event') && innerWidth > PHONE_MAX && !cl.contains('vp-gal-open') && !cl.contains('vp-msgs-open');
@@ -26047,6 +26212,7 @@ return cl.contains('vp-pals-r') && !cl.contains('vp-on-event') && innerWidth > P
 function psbPlace() {
 const wide = innerWidth > PHONE_MAX, cb = wide ? contentBox() : null;
 psbX = cb && psbWanted() ? Math.min(innerWidth - 16, Math.round(cb.right + 12)) : null;
+psbSH = document.documentElement.scrollHeight;
 if (cb) document.documentElement.style.setProperty('--vp-up-x', Math.round((cb.left + cb.right) / 2) + 'px');
 else document.documentElement.style.removeProperty('--vp-up-x');
 psbPaint();
@@ -26054,7 +26220,7 @@ psbPaint();
 function psbPaint() {
 psbRaf = 0;
 if (psbX == null && psbWanted() && performance.now() - psbLast > 1000) { psbLast = performance.now(); psbPlace(); return; }
-const de = document.documentElement, sh = de.scrollHeight, vh = innerHeight;
+const de = document.documentElement, sh = psbSH || (psbSH = de.scrollHeight), vh = innerHeight;
 if (psbX == null || !psbWanted() || sh <= vh + 8) {
 psbEl.classList.remove('vp-on');
 return;
@@ -26065,7 +26231,8 @@ psbEl.style.left = (psbX - 7) + 'px';
 const track = vh - RAIL_TOP - 24, len = Math.max(36, Math.round(track * vh / sh));
 psbLen = len;
 psbRange = Math.max(1, track - len);
-psbThumb.style.height = len + 'px';
+const hpx = len + 'px';
+if (psbThumb.style.height !== hpx) psbThumb.style.height = hpx;
 psbThumb.style.transform = 'translateY(' + Math.round(psbRange * Math.min(1, Math.max(0, de.scrollTop / (sh - vh)))) + 'px)';
 }
 const psbSoon = () => { if (!psbRaf) psbRaf = requestAnimationFrame(psbPaint); };
@@ -26076,6 +26243,7 @@ new ResizeObserver(() => {
 psbSoon();
 if (!psbT) psbT = setTimeout(() => { psbT = 0; psbPlace(); }, 400);
 }).observe(document.documentElement);
+new ResizeObserver(() => { psbSH = document.documentElement.scrollHeight; psbSoon(); }).observe(document.body);
 psbEl.addEventListener('pointerdown', e => {
 if (e.button) return;
 const de = document.documentElement;
@@ -26233,8 +26401,8 @@ im.src = ava;
 av.appendChild(im);
 } else if (av.firstElementChild || av.textContent !== ava) av.textContent = ava;
 }
-function paintClub() {
-railClub.querySelectorAll('.vp-club-row').forEach(row => {
+function paintClubRow(row) {
+if (!row || !row._filled) return;
 const n = row.dataset.login, name = row.querySelector('.vp-club-name'), av = row.querySelector('.vp-club-ava');
 clubAvaPut(av, clubAvaOf(n, row._fb || '👤'), row.dataset.fb || '👤');
 if (n === myUsername) { name.classList.add('vp-my-nick', 'vp-my-nick-box'); av.classList.add('my-avatar-glow'); return; }
@@ -26243,13 +26411,49 @@ const put = (el, attr, val) => { if (val) { if (el.getAttribute(attr) !== val) e
 put(name, 'data-vp-look', look && look.n);
 put(name, 'data-vp-look-glow', look && look.g[0] === '1' && look.n);
 put(av, 'data-vp-look-av', look && look.g[1] === '1' && look.n);
-});
 }
+function paintClub() { railClub.querySelectorAll('.vp-club-row').forEach(paintClubRow); }
+const clubData = new Map();
+function clubPerson(n) {
+const v = verifiedInfo(n);
+if (v && (v.displayName || v.avatar)) return Promise.resolve(v);
+if (n === myUsername && meData) return Promise.resolve(meData);
+const hit = clubData.get(n);
+if (hit) return hit;
+const p = Promise.resolve(hcData(n)).catch(() => null);
+clubData.set(n, p);
+p.then(d => { if (d) clubData.set(n, Promise.resolve(d)); else clubData.delete(n); });
+return p;
+}
+async function fillClubRow(row, n) {
+if (!row || row._filled) return;
+row._filled = true;
+const d = await clubPerson(n);
+if (!d) {
+row._filled = false;
+row._tries = (row._tries || 0) + 1;
+if (row._tries <= 3) setTimeout(() => { if (row.isConnected) fillClubRow(row, n); }, 5000 * row._tries);
+return;
+}
+if (!row.isConnected) { row._filled = false; return; }
+const fb = pick(d && d.avatar && (d.avatar.url || d.avatar), d && d.avatarUrl, '👤');
+row.dataset.fb = isUrl(fb) ? '👤' : fb;
+row._fb = fb;
+clubAvaPut(row.firstChild, clubAvaOf(n, fb), row.dataset.fb);
+row.querySelector('.vp-club-name').textContent = pick(d && d.displayName, d && d.display_name, n) + (n === myUsername ? ' (ты)' : '');
+paintClubRow(row);
+}
+const clubRowObs = new IntersectionObserver(es => {
+for (const e of es) if (e.isIntersecting) { clubRowObs.unobserve(e.target); fillClubRow(e.target, e.target.dataset.login); }
+}, { root: railClub, rootMargin: '120px 0px' });
 async function renderClub() {
 const vs = myVerifyState();
 const cntEl = rail.querySelector('.vp-club-count');
 if (vs === 'loading') {
-if (clubShown !== '__loading') { clubShown = '__loading'; railClub.innerHTML = '<div class="vp-menu-note">Загрузка…</div>'; }
+if (clubShown !== '__loading') {
+clubShown = '__loading';
+if (!railClub.querySelector('.vp-club-row')) railClub.innerHTML = '<div class="vp-menu-note">Загрузка…</div>';
+}
 if (cntEl) cntEl.textContent = '…';
 return;
 }
@@ -26265,25 +26469,28 @@ if (key === clubShown) { paintClub(); return; }
 clubShown = key;
 rail.querySelector('.vp-club-count').textContent = names.length || '';
 if (!names.length) { railClub.innerHTML = '<div class="vp-menu-note">Пока никого</div>'; return; }
-const people = await Promise.all(names.map(async n => {
-const v = verifiedInfo(n);
-return { n, d: v && (v.displayName || v.avatar) ? v : n === myUsername && meData ? meData : await hcData(n) };
-}));
+const list = names.slice().sort((a, b) => (a === myUsername ? -1 : b === myUsername ? 1 : a.localeCompare(b)));
+clubRowObs.disconnect();
 railClub.innerHTML = '';
-people.sort((a, b) => (a.n === myUsername ? -1 : b.n === myUsername ? 1 : a.n.localeCompare(b.n))).forEach(({ n, d }) => {
+const made = [];
+for (const n of list) {
 const row = document.createElement('div');
 row.className = 'vp-club-row';
 row.dataset.login = n;
-row.innerHTML = '<div class="vp-club-ava"></div><div class="vp-club-names"><span class="vp-club-name"></span><span class="vp-club-login"></span></div>';
-const fb = pick(d && d.avatar && (d.avatar.url || d.avatar), d && d.avatarUrl, '👤');
-row.dataset.fb = isUrl(fb) ? '👤' : fb;
-row._fb = fb;
-clubAvaPut(row.firstChild, clubAvaOf(n, fb), row.dataset.fb);
-row.querySelector('.vp-club-name').textContent = pick(d && d.displayName, d && d.display_name, n) + (n === myUsername ? ' (ты)' : '');
-row.querySelector('.vp-club-login').textContent = '@' + n;
+row.innerHTML = `<div class="vp-club-ava"></div><div class="vp-club-names"><span class="vp-club-name"></span><span class="vp-club-login">@${n}</span></div>`;
 row.onclick = () => openProfile(n);
 railClub.appendChild(row);
-});
+made.push(row);
+}
+const box = railClub.getBoundingClientRect(), blind = !railClub.isConnected, zero = !blind && (box.width === 0 || box.height === 0);
+for (const row of made) {
+const n = row.dataset.login, v = verifiedInfo(n);
+if (blind || n === myUsername || (v && (v.displayName || v.avatar))) { fillClubRow(row, n); continue; }
+if (zero) { clubRowObs.observe(row); continue; }
+const r = row.getBoundingClientRect();
+if (r.bottom > box.top - 120 && r.top < box.bottom + 120) fillClubRow(row, n);
+else clubRowObs.observe(row);
+}
 paintClub();
 paintOnline();
 }
