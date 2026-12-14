@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.0.2
+// @version      4.0.0.3
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,11 +9571,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
-['4.0.0.2', '14 декабря 2026', [
+['4.0.0.2 – 4.0.0.3', '14 декабря 2026', [
 ['Сообщения', 'В поле ввода можно переносить строку', [
 'На компьютере Enter отправляет сообщение, Shift+Enter переносит строку',
 'На телефоне Enter переносит строку, а отправка — кнопкой',
 'Поле ввода растёт под несколько строк',
+'Открытие сообщений из профиля снова анимируется как раньше',
 'Открытие сообщений со страницы ивента больше не ломает раскладку: окно встаёт по центру, фон ивента под ним не остаётся'
 ]],
 ['Галерея', 'Открытие галереи со страницы ивента больше не ломает раскладку']
@@ -17405,13 +17406,13 @@ const openNow = fromHistory => {
 if (galOpen) closeGallery(true);
 openPath = location.pathname;
 msgsOpen = true;
-root.classList.add('vp-open');
-document.documentElement.classList.add('vp-msgs-open');
 M.closeChat();
 loadMsgPeople(() => { if (!M.current) M.renderList(); else M.headAva(); });
 if (!msgPeople.size && !M.loadGiveUp && !M.giveT) M.giveT = setTimeout(() => { M.giveT = 0; if (!msgPeople.size) { M.loadGiveUp = true; if (!M.current) M.renderList(); } }, 10000);
 msgSync().then(() => { msgFillDialogs(); if (!M.current) M.renderList(); }).catch(() => { });
 place();
+root.classList.add('vp-open');
+document.documentElement.classList.add('vp-msgs-open');
 placeSidebar(); placeRail();
 avatarRefresh();
 document.addEventListener('keydown', onKey, true);
