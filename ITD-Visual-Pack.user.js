@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.0.1
+// @version      4.0.0.2
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,15 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.0.2', '14 декабря 2026', [
+['Сообщения', 'В поле ввода можно переносить строку', [
+'На компьютере Enter отправляет сообщение, Shift+Enter переносит строку',
+'На телефоне Enter переносит строку, а отправка — кнопкой',
+'Поле ввода растёт под несколько строк',
+'Открытие сообщений со страницы ивента больше не ломает раскладку: окно встаёт по центру, фон ивента под ним не остаётся'
+]],
+['Галерея', 'Открытие галереи со страницы ивента больше не ломает раскладку']
+]],
 ['4.0.0.1', '13 декабря 2026', [
 ['Мику и Тето', 'Убрано редкое мерцание персонажей', [
 'На страницах с включённым фоном персонажи больше не мигают при прокрутке до некоторых мест',
@@ -16867,6 +16876,9 @@ const MSG_CSS = `
         html.vp-light .vp-msgs.vp-card { box-shadow: 0 16px 48px rgba(0, 0, 0, .12); }
         .vp-msgs-under { position: fixed; top: 0; bottom: 0; z-index: 4; display: none; background: var(--bg-primary, #000); pointer-events: none; }
         html.vp-msgs-open .vp-msgs-under.vp-on { display: block; }
+        html.vp-event-page:is(.vp-msgs-open, .vp-gal-open) #root { visibility: hidden !important; }
+        html.vp-event-page:is(.vp-msgs-open, .vp-gal-open) #root :is(.vp-sidebar, .vp-sidebar-right, .vp-nav) { visibility: visible !important; }
+        html.vp-rail-adj.vp-event-page:is(.vp-msgs-open, .vp-gal-open) #root .vp-sidebar-right { visibility: hidden !important; }
         .vp-msgs-view { display: flex; flex-direction: column; min-height: 0; flex: 1; }
         .vp-msgs-view[hidden] { display: none; }
         .vp-msgs-call[hidden], .vp-msgs-more[hidden] { display: none; }
@@ -17015,7 +17027,7 @@ const MSG_CSS = `
         .vp-msgs-bar { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px 12px; }
         .vp-msgs-field { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 14px; min-height: 44px; border-radius: 22px;
             background: var(--block-bg); }
-        .vp-msgs-field input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary, #fff); font: inherit; font-size: 15px; }
+        .vp-msgs-field textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text-primary, #fff); font: inherit; font-size: 15px; resize: none; line-height: 1.35; max-height: 96px; padding: 10px 0; overflow-y: auto; }
         .vp-msgs-b.vp-has-img { width: min-content; max-width: 78%; padding: 4px 4px 6px; }
         .vp-msgs-imgw { position: relative; display: block; margin: 0 0 6px; cursor: zoom-in; }
         .vp-msgs-imgw::after, .vp-msgs-lb-body::after { content: ''; position: absolute; inset: 0; }
@@ -17276,7 +17288,7 @@ root.innerHTML = `
                 <div class="vp-msgs-feed" aria-live="polite"></div>
                 <button type="button" class="vp-msgs-down" title="Вниз" hidden>${svgIcon('<path d="m6 9 6 6 6-6"/>', 22)}<span></span></button>
                 <form class="vp-msgs-bar"><div class="vp-msgs-field"><button type="button" class="vp-msgs-ghost vp-msgs-attach" title="Картинка">${MSG_ICON.clip}</button>
-                    <input type="text" placeholder="Сообщение" enterkeyhint="send" autocomplete="off"><span class="vp-msgs-count" hidden></span>
+                    <textarea rows="1" placeholder="Сообщение" enterkeyhint="enter" autocomplete="off"></textarea><span class="vp-msgs-count" hidden></span>
                     <button type="button" class="vp-msgs-ghost vp-msgs-emoji" title="Стикеры и эмодзи">${MSG_ICON.smile}</button></div>
                     <button type="submit" class="vp-msgs-send" title="Отправить" disabled>${MSG_ICON.send}</button><input type="file" class="vp-msgs-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></form>
             </section>`;
@@ -17298,9 +17310,11 @@ downNum.textContent = M.downNew ? (M.downNew > 99 ? '99+' : String(M.downNew)) :
 feedEl.addEventListener('scroll', downSync, { passive: true });
 downBtn.addEventListener('click', () => { M.downNew = 0; feedEl.scrollTo({ top: feedEl.scrollHeight, behavior: 'smooth' }); });
 const list = $('.vp-msgs-list'), home = $('.vp-msgs-home'), chat = $('.vp-msgs-chat'), feed = $('.vp-msgs-feed'); M.list = list; M.home = home; M.chat = chat; M.feed = feed;
-const input = $('.vp-msgs-bar input'), send = $('.vp-msgs-send'), search = $('.vp-msgs-search input'); M.input = input; M.send = send; M.search = search;
+const input = $('.vp-msgs-bar textarea'), send = $('.vp-msgs-send'), search = $('.vp-msgs-search input'); M.input = input; M.send = send; M.search = search;
 const countEl = $('.vp-msgs-count');
 const msgCount = () => {
+input.style.height = 'auto';
+input.style.height = input.value ? Math.min(Math.max(input.scrollHeight, 26), 96) + 'px' : '';
 const n = input.value.length, max = input.maxLength > 0 ? input.maxLength : MSG_TEXT_MAX;
 countEl.hidden = !n;
 countEl.textContent = `${n} / ${max}`;
@@ -17321,7 +17335,7 @@ if (nav.parentElement) nav.parentElement.classList.add('vp-msgs-navwrap');
 const bottom = innerHeight - nav.getBoundingClientRect().top + BUMP_H + 8;
 Object.assign(root.style, { left: '0px', right: '0px', top: '0px', bottom: '0px', width: '', borderRadius: '', paddingBottom: bottom + 'px' });
 } else {
-let cb = contentBox() || lastCb;
+let cb = eventPage() ? null : (contentBox() || lastCb);
 if (!cb || cb.right - cb.left < 300) {
 const side = siteEl('sidebar'), sr = side && side.getBoundingClientRect();
 const w = Math.min(650, innerWidth - 32), l = Math.max(sr ? sr.right + 24 : 16, Math.round(innerWidth / 2 - w / 2));
@@ -17391,14 +17405,14 @@ const openNow = fromHistory => {
 if (galOpen) closeGallery(true);
 openPath = location.pathname;
 msgsOpen = true;
+root.classList.add('vp-open');
+document.documentElement.classList.add('vp-msgs-open');
 M.closeChat();
 loadMsgPeople(() => { if (!M.current) M.renderList(); else M.headAva(); });
 if (!msgPeople.size && !M.loadGiveUp && !M.giveT) M.giveT = setTimeout(() => { M.giveT = 0; if (!msgPeople.size) { M.loadGiveUp = true; if (!M.current) M.renderList(); } }, 10000);
 msgSync().then(() => { msgFillDialogs(); if (!M.current) M.renderList(); }).catch(() => { });
 place();
 placeSidebar(); placeRail();
-root.classList.add('vp-open');
-document.documentElement.classList.add('vp-msgs-open');
 avatarRefresh();
 document.addEventListener('keydown', onKey, true);
 if (M.offResize) M.offResize();
@@ -19020,6 +19034,15 @@ const bar = $('.vp-msgs-bar');
 const hasFiles = e => !!(e.dataTransfer && [...e.dataTransfer.types].includes('Files'));
 
 let draftT = 0;
+input.addEventListener('keydown', e => {
+if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
+if (typeof IS_PHONE !== 'undefined' && IS_PHONE) return;
+e.preventDefault();
+if (send && !send.disabled) {
+if (bar.requestSubmit) bar.requestSubmit();
+else bar.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+}
+});
 input.addEventListener('input', () => {
 if (!M.current || M.editing || input.disabled) return;
 const id = M.current.id, v = input.value;
@@ -25857,6 +25880,7 @@ placeSidebar();
 return m || w;
 }
 function placeRail() {
+document.documentElement.classList.toggle('vp-event-page', eventPage());
 const scene = eventPage() && !msgsOpen && !galOpen;
 document.documentElement.classList.toggle('vp-on-event', scene);
 if (mobileMenuOpen) return;
@@ -25866,7 +25890,14 @@ rail.classList.remove('vp-on');
 document.documentElement.classList.remove('vp-rail-adj');
 return;
 }
-const cb = chatsPage() ? contentBox() : (contentBox() || lastCb);
+let cb = chatsPage() ? contentBox() : (contentBox() || lastCb);
+if (eventPage() && (msgsOpen || galOpen) && innerWidth > PHONE_MAX) {
+const w = msgsOpen
+? document.querySelector('.vp-msgs.vp-open:not(.vp-sw-stage *)')
+: document.querySelector('.vp-gal:not(.vp-sw-stage *)');
+const r = w && w.getBoundingClientRect();
+if (r && r.width) cb = { left: r.left, right: r.right };
+}
 lastCb = cb || (chatsPage() ? null : lastCb);
 const edge = cb ? cb.right : 0;
 const side = siteEl('sidebarRight');
@@ -25907,7 +25938,12 @@ function placeSidebar() {
 sideScroll();
 if (galOpen || (eventPage() && !msgsOpen)) { document.documentElement.classList.remove('vp-side-moved'); return; }
 const side = siteEl('sidebar');
-const cb = chatsPage() ? contentBox() : (contentBox() || lastCb);
+let cb = chatsPage() ? contentBox() : (contentBox() || lastCb);
+if (eventPage() && msgsOpen && innerWidth > PHONE_MAX) {
+const w = document.querySelector('.vp-msgs.vp-open:not(.vp-sw-stage *)');
+const r = w && w.getBoundingClientRect();
+if (r && r.width) cb = { left: r.left, right: r.right };
+}
 if (!side || !cb) { if (chatsPage()) document.documentElement.classList.remove('vp-side-moved'); return; }
 const siteLeft = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-gap')) || 36;
 const want = Math.round(cb.left - side.getBoundingClientRect().width - 24);
