@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.0.3
+// @version      4.0.0.4
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.0.4', '14 декабря 2026', [
+['ИТД Х', 'Оптимизация и исправление багов', [
+'Полоса прокрутки больше не застывает на старой высоте ленты: ползунок обновляется по мере подгрузки постов',
+'Оптимизация видео — при долгом просмотре страница остаётся легче'
+]]
+]],
 ['4.0.0.2 – 4.0.0.3', '14 декабря 2026', [
 ['Сообщения', 'В поле ввода можно переносить строку', [
 'На компьютере Enter отправляет сообщение, Shift+Enter переносит строку',
@@ -16596,7 +16602,8 @@ fullB.addEventListener('click', () => { const b = vpSiteBtn(box, /^fullscreen$/i
 pipB.addEventListener('click', () => { if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => { }); else video.requestPictureInPicture().catch(() => { }); });
 VP_RATES.forEach(r => { const b = document.createElement('button'); b.type = 'button'; b.dataset.r = r; b.textContent = r + '×'; b.addEventListener('click', () => { video.playbackRate = r; vpRate = r; GM_setValue('vpPlayerRate', r); menu.classList.remove('vp-open'); }); menu.appendChild(b); });
 rateB.addEventListener('click', () => { menu.classList.toggle('vp-open'); reveal(); });
-document.addEventListener('pointerdown', e => { if (menu.classList.contains('vp-open') && !e.target.closest('.vp-vspd')) menu.classList.remove('vp-open'); }, true);
+const vpDocMenu = e => { if (menu.classList.contains('vp-open') && !e.target.closest('.vp-vspd')) menu.classList.remove('vp-open'); };
+document.addEventListener('pointerdown', vpDocMenu, true);
 const seekAt = x => { const r = prog.getBoundingClientRect(), d = dur(); if (!d || r.width <= 0) return; const p = Math.max(0, Math.min(1, (x - r.left) / r.width)); video.currentTime = d * p; paint(); };
 prog.addEventListener('pointerdown', e => {
 e.stopPropagation();
@@ -16644,13 +16651,14 @@ box.classList.add('vp-vwide');
 if (overflows()) box.classList.add('vp-vtight');
 };
 const refit = () => { if (!fitRaf) fitRaf = requestAnimationFrame(fit); };
-if (window.ResizeObserver) new ResizeObserver(refit).observe(box);
+const vpRO = window.ResizeObserver ? new ResizeObserver(refit) : null;
+if (vpRO) vpRO.observe(box);
 video.addEventListener('loadedmetadata', refit);
 addEventListener('resize', refit);
 refit();
 state();
 if (video.paused) box.classList.add('vp-vshow');
-box.vpDestroy = () => { clearTimeout(hideT); if (raf) cancelAnimationFrame(raf); bar.remove(); flash.remove(); unfit(); removeEventListener('resize', refit); box.classList.remove('vp-vp', 'vp-vp-ready', 'vp-vshow', 'vp-vscrub', 'vp-vp-rel'); };
+box.vpDestroy = () => { clearTimeout(hideT); if (raf) cancelAnimationFrame(raf); bar.remove(); flash.remove(); unfit(); removeEventListener('resize', refit); if (vpRO) vpRO.disconnect(); document.removeEventListener('pointerdown', vpDocMenu, true); box.classList.remove('vp-vp', 'vp-vp-ready', 'vp-vshow', 'vp-vscrub', 'vp-vp-rel'); };
 }
 onDom(function videoPlayers() {
 document.querySelectorAll('.vp-vp:not([data-vp-no-wide])').forEach(box => { if (!box.isConnected || !vpSiteBtn(box, /^(pause|play)$/i)) { if (box.vpDestroy) box.vpDestroy(); } });
@@ -26286,7 +26294,8 @@ psbPaint();
 function psbPaint() {
 psbRaf = 0;
 if (psbX == null && psbWanted() && performance.now() - psbLast > 1000) { psbLast = performance.now(); psbPlace(); return; }
-const de = document.documentElement, sh = psbSH || (psbSH = de.scrollHeight), vh = innerHeight;
+const de = document.documentElement, sh = de.scrollHeight, vh = innerHeight;
+psbSH = sh;
 if (psbX == null || !psbWanted() || sh <= vh + 8) {
 psbEl.classList.remove('vp-on');
 return;
