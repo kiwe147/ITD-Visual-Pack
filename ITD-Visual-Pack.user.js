@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.0.4
+// @version      4.0.1
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.1', '14 декабря 2026', [
+['ИТД Х', 'Исправление «в сети» в клубе и личке', [
+'Статус больше не залипает на старой дате: если человек в сети на сайте, так и показывается',
+'У кого выключено «Показывать, что я в сети», статус больше не путается со старым'
+]]
+]],
 ['4.0.0.4', '14 декабря 2026', [
 ['ИТД Х', 'Оптимизация и исправление багов', [
 'Полоса прокрутки больше не застывает на старой высоте ленты: ползунок обновляется по мере подгрузки постов',
@@ -17474,9 +17480,9 @@ list.querySelectorAll('.vp-msgs-row[data-id^="u:"]').forEach(row => lookApply(ro
 function peerApply(d) {
 const s = d && d.login ? peerSeen(d.login) : null;
 if (!s) return false;
-const ch = !!d.online !== s.online || (s.lastSeen && d.lastSeen !== s.lastSeen);
-d.online = s.online;
-if (s.lastSeen) d.lastSeen = s.lastSeen;
+const ch = (s.online !== null && !!d.online !== s.online) || (s.hidden && !!d.lastSeen) || (s.lastSeen && d.lastSeen !== s.lastSeen);
+if (s.online !== null) d.online = s.online;
+if (s.hidden) d.lastSeen = null; else if (s.lastSeen) d.lastSeen = s.lastSeen;
 return ch;
 }
 function peerRefresh() {
@@ -26362,9 +26368,9 @@ if (!a || !a.id) continue;
 const m = PULSE_RE.exec(openText(c.content));
 if (!m) continue;
 const min = parseInt(m[2], 36);
-if (!(min > now - 86400) || min > now + 5) continue;
-const o = map.get(a.id);
-if (!o || min > o.min) map.set(a.id, { min, name: String(a.username || ''), cid: c.id });
+if (min && (!(min > now - 86400) || min > now + 5)) continue;
+const at = Date.parse(c.editedAt || c.edited_at || c.createdAt || c.created_at || '') || 0, o = map.get(a.id);
+if (!o || at > o.at || (at === o.at && min > o.min)) map.set(a.id, { min, name: String(a.username || ''), cid: c.id, at });
 }
 return map;
 }
@@ -26437,7 +26443,9 @@ pulseSt.sentAt = 0;
 }
 function pulseOf(name) {
 const v = pulseByName.get(String(name || '').toLowerCase());
-return v ? { live: srvNow() - v.min * 60000 < PULSE_LIVE, seen: v.min * 60000 } : null;
+if (!v) return null;
+if (!v.min) return { live: false, seen: null, hidden: true };
+return { live: srvNow() - v.min * 60000 < PULSE_LIVE, seen: v.min * 60000, hidden: false };
 }
 const pulseWarm = () => !!pulseSt.readAt || performance.now() > PULSE_WARM;
 sched.add('pulseVer', pulseVerSync, { every: 10 * 60e3, net: true, visible: true, first: 30000 });
@@ -26569,7 +26577,7 @@ else clubRowObs.observe(row);
 paintClub();
 paintOnline();
 }
-const CLUB_TTL = 3 * 60 * 1000, CLUB_OFF_TTL = 10 * 60 * 1000, CLUB_GAP = 12e3, CLUB_LIVE = 30 * 60e3;
+const CLUB_TTL = 3 * 60 * 1000, CLUB_OFF_TTL = 10 * 60 * 1000, CLUB_GAP = 12e3, CLUB_LIVE = 30 * 60e3, CLUB_FAIL_GAP = 5 * 60e3;
 const clubOnline = new Map();
 function clubOnlineLoad() {
 const s = setting('vp_club_online') || {};
@@ -26586,8 +26594,9 @@ function peerSeen(n) {
 try {
 let st = clubOnline.get(n) || null;
 const p = pulseOf(n);
-if (p && (!st || st.at <= pulseSt.readAt)) st = { on: p.live, seen: p.live && st ? st.seen : p.seen, at: pulseSt.readAt || Date.now() };
-if (!st) return null;
+if (p && p.hidden) return { online: false, lastSeen: null, hidden: true };
+if (p && p.live && (!st || st.at <= pulseSt.readAt)) st = { on: true, seen: st ? st.seen : p.seen, at: pulseSt.readAt || Date.now() };
+if (!st) return p ? { online: null, lastSeen: p.seen } : null;
 return { online: !!(st.on && Date.now() - (st.at || 0) < CLUB_LIVE), lastSeen: st.seen || null };
 } catch (e) { return null; }
 }
@@ -26597,7 +26606,7 @@ const rows = [...railClub.querySelectorAll('.vp-club-row')];
 if (!rows.length) return;
 let on = 0;
 rows.forEach(row => {
-const n = row.dataset.login, st = n === myUsername ? { on: true } : clubOnline.get(n);
+const n = row.dataset.login, p = pulseOf(n), st = n === myUsername ? { on: true } : p && p.hidden ? { on: false, seen: null } : clubOnline.get(n);
 const live = !!(st && st.on && (n === myUsername || Date.now() - (st.at || 0) < CLUB_LIVE)), tip = st ? (live ? 'в сети' : clubSeenText(st.seen)) : '';
 if (live) on++;
 if (live !== row.hasAttribute('data-online')) row.toggleAttribute('data-online', live);
@@ -26622,12 +26631,17 @@ const prev = clubOnline.get(row.dataset.login), on = !!u.online;
 clubOnline.set(row.dataset.login, { on, seen: u.lastSeen || (prev && prev.seen) || null, at: Date.now() });
 if (!prev || prev.on !== on) { cancelAnimationFrame(clubPaintT); clubPaintT = requestAnimationFrame(paintOnline); }
 };
+const clubFailAt = new Map();
 async function clubCheck(n) {
 const r = await api('/api/users/' + encodeURIComponent(n)).catch(() => null);
-if (!r || !r.ok) return;
+if (!r || !r.ok) { clubFailAt.set(n, Date.now()); return false; }
 const j = await r.json().catch(() => null), d = j && (j.data || j.user || j);
-if (d && typeof d === 'object') clubOnline.set(n, { on: !!d.online, seen: d.lastSeen || null, at: Date.now() });
+if (!d || typeof d !== 'object' || (typeof d.online !== 'boolean' && !d.lastSeen)) { clubFailAt.set(n, Date.now()); return false; }
+clubFailAt.delete(n);
+clubOnline.set(n, { on: !!d.online, seen: d.lastSeen || null, at: Date.now() });
+return true;
 }
+function pulseSure(n) { const p = pulseOf(n); return !!p && (p.live || p.hidden); }
 async function clubPollOnline() {
 if (myVerifyState() !== 'approved') return;
 if (clubPolling || document.hidden || apiPaused() || !railClub.isConnected || !railClub.getClientRects().length || !pulseWarm()) return;
@@ -26636,7 +26650,7 @@ const box = railClub.getBoundingClientRect(), now = Date.now();
 const seen = r => { const q = r.getBoundingClientRect(); return q.bottom > box.top && q.top < box.bottom; };
 const age = n => now - ((clubOnline.get(n) || {}).at || 0), late = n => age(n) - ((clubOnline.get(n) || {}).on === false ? CLUB_OFF_TTL : CLUB_TTL);
 const due = [...railClub.querySelectorAll('.vp-club-row')].filter(r => r.dataset.login !== myUsername)
-.map(r => ({ n: r.dataset.login, v: seen(r) })).filter(x => late(x.n) > 0 && !pulseOf(x.n)).sort((a, b) => b.v - a.v || late(b.n) - late(a.n));
+.map(r => ({ n: r.dataset.login, v: seen(r) })).filter(x => late(x.n) > 0 && !pulseSure(x.n) && now - (clubFailAt.get(x.n) || 0) > CLUB_FAIL_GAP).sort((a, b) => b.v - a.v || late(b.n) - late(a.n));
 if (!due.length) return;
 const fast = due.filter(x => x.v).slice(0, 8).map(x => x.n);
 if (!fast.length && now < (+setting('vp_club_next') || 0)) return;
@@ -26654,6 +26668,7 @@ clubPolling = false;
 const keep = {};
 for (const [n, v] of clubOnline) if (Date.now() - v.at < 24 * 3600e3) keep[n] = v;
 GM_setValue('vp_club_online', keep);
+for (const [n, t] of clubFailAt) if (Date.now() - t > 10 * 60e3) clubFailAt.delete(n);
 }
 }
 function pulseApply() {
@@ -26664,8 +26679,9 @@ for (const row of rows) {
 const n = row.dataset.login, p = n === myUsername ? null : pulseOf(n);
 if (!p) continue;
 const prev = clubOnline.get(n);
-if (prev && prev.at > pulseSt.readAt) continue;
-clubOnline.set(n, { on: p.live, seen: p.live ? (prev && prev.seen) || null : p.seen, at: pulseSt.readAt });
+if (p.hidden) { any = true; continue; }
+if (prev && (!p.live || prev.at > pulseSt.readAt)) continue;
+clubOnline.set(n, p.live ? { on: true, seen: (prev && prev.seen) || null, at: pulseSt.readAt } : { on: false, seen: p.seen, at: 0 });
 any = true;
 }
 if (any) paintOnline();
