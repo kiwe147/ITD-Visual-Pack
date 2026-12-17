@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.3.1
+// @version      4.0.4
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4', '17 декабря 2026', [
+['Посты', 'Альбомы в репостах листаются, как в обычных постах', [
+'У репоста с несколькими картинками появились стрелки, точки и перетаскивание — картинки листаются прямо в ленте',
+'У репоста с горизонтальной картинкой в альбоме больше нет пустых полос сверху и снизу'
+]]
+]],
 ['4.0.3.1', '17 декабря 2026', [
 ['Ивенты', 'Оформление кнопки «Ивент» привязано к конкретному ивенту', [
 'Стиль «ИТД уже год» показывается только у этого ивента — следующий ивент его не унаследует',
@@ -20416,7 +20422,7 @@ img.setAttribute('data-vp-sh', '');
 img.style.setProperty('--vp-shrink', String(Math.min(1, 16 / 9 / (h / w)).toFixed(4)));
 });
 document.querySelectorAll(':is(article.vp-post, .vp-p-solo) .vp-p-body .vp-media-rel:not([data-vp-album])').forEach(c => {
-if (c.closest('.vp-repost') || c.children.length < 2 || !c.querySelector(':scope > .vp-post-media ~ .vp-post-media, :scope > video')) return;
+if (c.children.length < 2 || !c.querySelector(':scope > .vp-post-media ~ .vp-post-media, :scope > video')) return;
 c.setAttribute('data-vp-album', '');
 c.parentElement.classList.add('vp-album-wrap');
 albumFit(c);
