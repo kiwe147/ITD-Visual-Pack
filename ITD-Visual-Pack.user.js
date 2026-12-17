@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.3
+// @version      4.0.3.1
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.3.1', '17 декабря 2026', [
+['Ивенты', 'Оформление кнопки «Ивент» привязано к конкретному ивенту', [
+'Стиль «ИТД уже год» показывается только у этого ивента — следующий ивент его не унаследует',
+'Пока для нового ивента нет своего оформления, кнопка выглядит как обычная'
+]]
+]],
 ['4.0.3', '17 декабря 2026', [
 ['Ивенты', 'Кнопка «Ивент» в стиле нового ивента «ИТД уже год»', [
 'Кнопка «Ивент» в меню стала тёмной карточкой с синей градиентной рамкой и цифрами 365 — как у нового ивента',
@@ -20201,6 +20207,25 @@ if (plus.style.top !== top) plus.style.top = top;
 if (plus.style.left !== left) plus.style.left = left;
 });
 let eventMaskN = 0, evLiveAt = 0, evHref = '';
+function portalEventId(link) {
+const href = link ? (link.getAttribute('href') || '') : '';
+const banners = [...document.querySelectorAll('[data-year-recap-banner]')];
+const isRecap = (link && link.hasAttribute('data-recap-portal-link')) || href === '/#recap' || href === '/recap' || location.pathname === '/recap' || location.hash === '#recap';
+const m = !isRecap && (location.pathname.match(/^\/event\/([a-z0-9_-]+)/i) || href.match(/^\/event\/([a-z0-9_-]+)/i));
+if (m) return m[1].toLowerCase();
+if (!isRecap && /^\/awards(\/|$)/.test(location.pathname)) return 'awards';
+if (!isRecap && !banners.length) return '';
+let y = '';
+const bc = banners.map(b => [...b.classList].join(' ')).join(' ');
+const bm = bc.match(/\byr(\d{2})_/);
+if (bm) y = bm[1];
+if (!y) {
+const refs = [...document.querySelectorAll('script[src*="/anniversary"], link[href*="/anniversary"]')].map(e => e.getAttribute('src') || e.getAttribute('href') || '').join(' ');
+const am = refs.match(/anniversary(\d{2,})/i);
+if (am) y = am[1].slice(-2);
+}
+return 'recap' + y;
+}
 onDom(function eventIcon() {
 document.querySelectorAll('a[href^="/event"] img, img[src*="/assets/portal/"]').forEach(img => {
 const own = [...img.classList].filter(c => !c.startsWith('vp-'));
@@ -20229,6 +20254,14 @@ svg.innerHTML = `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" w
 + `<g fill="#fff" style="color:#fff">${ic.mask}</g>`
 + (ic.hole ? `<g fill="#000" style="color:#000">${ic.hole}</g>` : '') + `</mask></defs>`
 + `<rect width="24" height="24" fill="currentColor" mask="url(#${id})"/>` + (ic.over || '');
+}
+const evId = state === 'live' ? portalEventId(link) : '';
+if ((svg.dataset.event || '') !== evId) {
+if (evId) svg.dataset.event = evId; else svg.removeAttribute('data-event');
+}
+if (link) {
+if (evId) { if (link.dataset.vpEvent !== evId) link.dataset.vpEvent = evId; }
+else if (link.hasAttribute('data-vp-event')) link.removeAttribute('data-vp-event');
 }
 });
 });
@@ -22633,23 +22666,23 @@ box.insertBefore(wrap, box.firstChild);
 });
 });
 addCss(`
-        .vp-portal path[fill="#5cc8ff"] { fill: #0080ff; stroke: #0080ff; }
-        .vp-portal[data-state="live"] { animation: vpRecapPulse 2.2s ease-in-out infinite; }
+        .vp-portal[data-event="recap26"] path[fill="#5cc8ff"] { fill: #0080ff; stroke: #0080ff; }
+        .vp-portal[data-event="recap26"][data-state="live"] { animation: vpRecapPulse 2.2s ease-in-out infinite; }
         @keyframes vpRecapPulse { 0%, 100% { filter: drop-shadow(0 0 3px rgba(0, 128, 255, .35)); } 50% { filter: drop-shadow(0 0 11px rgba(89, 199, 255, .95)); } }
-        @media (prefers-reduced-motion: reduce) { .vp-portal[data-state="live"] { animation: none; } }
-        html .vp-nav-link.vp-nav-link:has(> svg.vp-portal[data-state="live"])::after { content: none !important; display: none !important; }
+        @media (prefers-reduced-motion: reduce) { .vp-portal[data-event="recap26"][data-state="live"] { animation: none; } }
+        html .vp-nav-link.vp-nav-link[data-vp-event="recap26"]::after { content: none !important; display: none !important; }
         @media (min-width: 1174px) {
-            html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"]) { position: relative !important; overflow: hidden !important; opacity: 1 !important; padding: 15px 16px !important; color: var(--text-primary, #f5f5f5) !important; border-radius: 18px !important;
+            html .vp-nav-link.vp-nav-link[data-vp-event="recap26"] { position: relative !important; overflow: hidden !important; opacity: 1 !important; padding: 15px 16px !important; color: var(--text-primary, #f5f5f5) !important; border-radius: 18px !important;
                 border: 1px solid transparent !important;
                 background: linear-gradient(var(--block-bg, #1c1c1c), var(--block-bg, #1c1c1c)) padding-box, linear-gradient(120deg, #0080ff, #59c7ff 60%, #001f6b) border-box !important;
                 box-shadow: 0 6px 22px rgba(0, 128, 255, .32) !important; }
-            html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"])::after { content: "365" !important; display: block !important; position: absolute !important; inset: auto 8px -9px auto !important; width: auto !important; height: auto !important; margin: 0 !important; z-index: 0 !important;
+            html .vp-nav-link.vp-nav-link[data-vp-event="recap26"]::after { content: "365" !important; display: block !important; position: absolute !important; inset: auto 8px -9px auto !important; width: auto !important; height: auto !important; margin: 0 !important; z-index: 0 !important;
                 font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif !important; font-size: 48px !important; font-weight: 800 !important; line-height: 1 !important; letter-spacing: -3.2px !important;
                 font-variant-numeric: tabular-nums !important; background: linear-gradient(120deg, #0080ff, #59c7ff 60%, #001f6b) !important; -webkit-background-clip: text !important; background-clip: text !important;
                 color: transparent !important; -webkit-text-fill-color: transparent !important; pointer-events: none !important; opacity: .95 !important; }
-            html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"]) > * { position: relative; z-index: 1; }
-            html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"]):hover { filter: brightness(1.12) saturate(1.08); box-shadow: 0 6px 26px rgba(0, 128, 255, .46) !important; }
-            html .vp-nav-link.vp-nav-link:has(svg.vp-portal[data-state="live"]) span { color: inherit !important; text-shadow: none !important; }
+            html .vp-nav-link.vp-nav-link[data-vp-event="recap26"] > * { position: relative; z-index: 1; }
+            html .vp-nav-link.vp-nav-link[data-vp-event="recap26"]:hover { filter: brightness(1.12) saturate(1.08); box-shadow: 0 6px 26px rgba(0, 128, 255, .46) !important; }
+            html .vp-nav-link.vp-nav-link[data-vp-event="recap26"] span { color: inherit !important; text-shadow: none !important; }
         }
         `);
 var NEWYEAR_ON = true;
