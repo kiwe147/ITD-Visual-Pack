@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.4.1
+// @version      4.0.4.2
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,9 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4.2', '21 декабря 2026', [
+['Посты', 'Стрелки альбома теперь всегда стоят по краям первой картинки и не смещаются при перелистывании']
+]],
 ['4.0.4.1', '21 декабря 2026', [
 ['Оформление и фон', 'Свечение под новогодней гирляндой теперь плавно растворяется в фоне, без заметной границы']
 ]],
@@ -20347,8 +20350,8 @@ const prev = mk('vp-prev', 'Назад', '<svg xmlns="http://www.w3.org/2000/svg
 const next = mk('vp-next', 'Дальше', '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 6 6 6-6 6"/></svg>');
 const step = () => (parseFloat(c.style.getPropertyValue('--vp-album-w')) || c.clientWidth) + 8;
 const at = () => Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollLeft / Math.max(1, step()))));
-const fit = i => {
-const el = c.children[i], px = (e, n) => parseFloat(e.style.getPropertyValue(n)) || 0;
+const fit = () => {
+const el = c.children[0], px = (e, n) => parseFloat(e.style.getPropertyValue(n)) || 0;
 const w = el ? px(el, '--vp-iw') : 0, h = el ? px(el, '--vp-ih') : 0;
 if (!w || !h) return;
 const x = c.offsetLeft + px(el, '--vp-im'), y = c.offsetTop + (px(c, '--vp-album-h') - h) / 2;
@@ -20359,7 +20362,7 @@ for (const b of [prev, next]) b.classList.toggle('vp-slim', z < 52);
 };
 const upd = () => {
 const i = at();
-fit(i);
+fit();
 [...dots.children].forEach((d, k) => d.classList.toggle('vp-on', k === i));
 prev.classList.toggle('vp-edge', i === 0);
 next.classList.toggle('vp-edge', i === c.children.length - 1);
