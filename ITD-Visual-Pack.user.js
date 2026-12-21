@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.4
+// @version      4.0.4.1
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9571,6 +9571,9 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4.1', '21 декабря 2026', [
+['Оформление и фон', 'Свечение под новогодней гирляндой теперь плавно растворяется в фоне, без заметной границы']
+]],
 ['4.0.4', '17 декабря 2026', [
 ['Посты', 'Альбомы в репостах листаются, как в обычных постах', [
 'У репоста с несколькими картинками появились стрелки, точки и перетаскивание — картинки листаются прямо в ленте',
@@ -23502,13 +23505,13 @@ function eventNewYear() {
 if (!nyAvailable()) return;
 const G = nyGarland(), m = 537;
 addCss(`
-            .vp-newyear-layer { position: fixed; inset: 0; z-index: 8999; pointer-events: none; overflow: hidden; contain: strict; isolation: isolate; background: ${G[0]} repeat-x 0 0 / ${NY_P}px 64px, linear-gradient(rgba(255, 214, 150, .08), rgba(255, 214, 150, 0)) no-repeat 0 0 / 100% 110px; }
+            .vp-newyear-layer { position: fixed; inset: 0; z-index: 8999; pointer-events: none; overflow: hidden; contain: strict; isolation: isolate; background: ${G[0]} repeat-x 0 0 / ${NY_P}px 64px, linear-gradient(180deg, rgba(255, 214, 150, .08) 0%, rgba(255, 214, 150, .065) 10%, rgba(255, 214, 150, .051) 20%, rgba(255, 214, 150, .039) 30%, rgba(255, 214, 150, .029) 40%, rgba(255, 214, 150, .02) 50%, rgba(255, 214, 150, .013) 60%, rgba(255, 214, 150, .007) 70%, rgba(255, 214, 150, .003) 80%, rgba(255, 214, 150, .001) 90%, rgba(255, 214, 150, 0) 100%) no-repeat 0 0 / 100% 180px; }
             html:not(.vp-newyear) .vp-newyear-layer, html:is(.vp-on-event, .vp-gal-open) .vp-newyear-layer { display: none; }
             .vp-newyear-layer::before, .vp-newyear-layer::after { content: ""; position: absolute; left: 0; top: 0; height: 64px; background-repeat: repeat-x; background-position: 0 0; will-change: transform, opacity; }
             .vp-newyear-layer::before { right: -${NY_P}px; background-image: ${G[1]}; background-size: ${NY_P * 2}px 64px; transform: translateX(var(--ny-a-x, 0px)); opacity: var(--ny-a-o, 1); }
             .vp-newyear-layer::after { right: -${NY_P * 2}px; background-image: ${G[2]}; background-size: ${NY_P * 3}px 64px; transform: translateX(var(--ny-b-x, 0px)); opacity: var(--ny-b-o, .95); }
             @media (max-width: 700px) {
-                .vp-newyear-layer { background-size: ${m}px 48px, 100% 80px; }
+                .vp-newyear-layer { background-size: ${m}px 48px, 100% 140px; }
                 .vp-newyear-layer::before, .vp-newyear-layer::after { height: 48px; }
                 .vp-newyear-layer::before { right: -${m}px; background-size: ${m * 2}px 48px; }
                 .vp-newyear-layer::after { right: -${m * 2}px; background-size: ${m * 3}px 48px; }
