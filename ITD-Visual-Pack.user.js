@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.4.2
+// @version      4.0.4.3
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -3294,9 +3294,9 @@ scope = null;
 const domHandlers = [];
 const domState = new Map();
 function onDom(fn, now) { domState.set(fn, { ema: 0, last: 0, runs: 0, now: !!now, idx: domHandlers.length, pending: false }); domHandlers.push(fn); }
-let domQueued = false;
+let domQueued = false, introRetry = 0;
 const DOM_WATCH = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true };
-const DOM_BUSY_GAP = 100, DOM_LIGHT_MS = 0.3, DOM_BUDGET_BUSY = 5, DOM_BUDGET_CALM = 12, DOM_PHONE_GAP = 50;
+const DOM_BUSY_GAP = 100, DOM_LIGHT_MS = 0.3, DOM_BUDGET_BUSY = 5, DOM_BUDGET_CALM = 12, DOM_PHONE_GAP = 50, DOM_SLICE = 6;
 let lastTick = 0, lastTickStart = 0, lastFreshAt = 0, domProf = null;
 let domMut = false, domSettle = false;
 const domHeavy = st => !st.now && st.runs > 2 && st.ema > DOM_LIGHT_MS;
@@ -3312,6 +3312,15 @@ if (domProf) { const k = fn.name || ('#' + domHandlers.indexOf(fn)), o = domProf
 }
 function domTick() {
 domQueued = false;
+if (introOn) {
+if (!introRetry) introRetry = setTimeout(() => {
+introRetry = 0;
+if (domQueued || !(domMut || domSettle || domHandlers.some(fn => domState.get(fn).pending))) return;
+domQueued = true;
+requestAnimationFrame(domTick);
+}, 200);
+return;
+}
 const tickAt = performance.now();
 const busy = tickAt - lastTickStart < DOM_BUSY_GAP;
 lastTickStart = tickAt;
@@ -3323,20 +3332,20 @@ domObserver.disconnect();
 let deferred = false;
 try {
 const anyPending = domHandlers.some(fn => domState.get(fn).pending);
+let sliceAt = 0;
+const over = () => performance.now() - sliceAt >= DOM_SLICE;
 if (fresh) {
 domSettle = false;
 tagAll(false);
-for (const fn of domHandlers) {
-const st = domState.get(fn);
-if (domHeavy(st)) st.pending = true; else domRun(fn, st);
-}
+for (const fn of domHandlers) domState.get(fn).pending = true;
 } else if (domSettle && !anyPending) {
 domSettle = false;
 for (const fn of domHandlers) {
 const st = domState.get(fn);
-if (!domHeavy(st)) domRun(fn, st);
+if (!domHeavy(st)) st.pending = true;
 }
 }
+sliceAt = performance.now();
 const order = domHandlers.filter(fn => domState.get(fn).pending);
 if (order.length) {
 order.sort((a, b) => domState.get(a).last - domState.get(b).last);
@@ -3348,8 +3357,10 @@ if (chosen.length && est + e > budget) { deferred = true; continue; }
 chosen.push(fn);
 est += e;
 }
-chosen.sort((a, b) => domState.get(a).idx - domState.get(b).idx);
-for (const fn of chosen) domRun(fn, domState.get(fn));
+for (const fn of chosen) {
+if (over()) { deferred = true; break; }
+domRun(fn, domState.get(fn));
+}
 }
 } finally {
 domObserver.observe(document.body, DOM_WATCH);
@@ -3362,6 +3373,13 @@ const w = Math.max(0, lastFreshAt + DOM_PHONE_GAP - performance.now());
 if (w) setTimeout(() => requestAnimationFrame(domTick), w); else requestAnimationFrame(domTick);
 }
 }
+document.addEventListener('vp-intro-done', () => {
+if (introRetry) { clearTimeout(introRetry); introRetry = 0; }
+if (!introOn && !domQueued && (domMut || domSettle || domHandlers.some(fn => domState.get(fn).pending))) {
+domQueued = true;
+requestAnimationFrame(domTick);
+}
+});
 const lostVp = m => {
 const old = m.oldValue || '';
 if (!old.includes('vp-')) return false;
@@ -3405,6 +3423,12 @@ if (p) dirtyPosts.add(p);
 return any;
 }
 const domObserver = new MutationObserver(muts => {
+if (introOn) {
+domMut = true;
+domOutside = true;
+if (!domQueued) { domQueued = true; requestAnimationFrame(domTick); }
+return;
+}
 if (domRecords(muts)) {
 domMut = true;
 if (!domQueued) {
@@ -9571,6 +9595,9 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4.3', '24 декабря 2026', [
+['ИТД Х', 'Запуск стал плавнее: оформление страницы подгружается постепенно и не тормозит заставку']
+]],
 ['4.0.4.2', '21 декабря 2026', [
 ['Посты', 'Стрелки альбома теперь всегда стоят по краям первой картинки и не смещаются при перелистывании']
 ]],
