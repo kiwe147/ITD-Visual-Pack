@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.4.3
+// @version      4.0.4.4
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -151,7 +151,7 @@ function randIn(a, b) { return a + Math.random() * (b - a); }
 function rgbHex(r, g, b) { return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1); }
 function mmss(sec) { return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
 function bytesToUuid(b) { return [...b].map(x => x.toString(16).padStart(2, '0')).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); }
-function eventPage() { return /^\/(event|awards)(\/|$)/.test(location.pathname); }
+function eventPage() { return /^\/(event|awards|newyear)(\/|$)/.test(location.pathname); }
 
 function escHtml(t) { return String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function fpsMeter(box, label = '') {
@@ -9595,6 +9595,12 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4.4', '26 декабря 2026', [
+['Ивенты', 'Кнопка «Ивент» получила новогодний стиль', [
+'Кнопка Ивент получила новогодний стиль',
+'На странице ивента Мику и Тето скрыты, боковое меню на компьютере остаётся слева'
+]]
+]],
 ['4.0.4.3', '24 декабря 2026', [
 ['ИТД Х', 'Запуск стал плавнее: оформление страницы подгружается постепенно и не тормозит заставку']
 ]],
@@ -20252,7 +20258,10 @@ const banners = [...document.querySelectorAll('[data-year-recap-banner]')];
 const isRecap = (link && link.hasAttribute('data-recap-portal-link')) || href === '/#recap' || href === '/recap' || location.pathname === '/recap' || location.hash === '#recap';
 const m = !isRecap && (location.pathname.match(/^\/event\/([a-z0-9_-]+)/i) || href.match(/^\/event\/([a-z0-9_-]+)/i));
 if (m) return m[1].toLowerCase();
-if (!isRecap && /^\/awards(\/|$)/.test(location.pathname)) return 'awards';
+if (!isRecap) {
+const nm = location.pathname.match(/^\/(awards|newyear)(\/|$)/) || href.match(/^\/(awards|newyear)(\/|$)/);
+if (nm) return nm[1];
+}
 if (!isRecap && !banners.length) return '';
 let y = '';
 const bc = banners.map(b => [...b.classList].join(' ')).join(' ');
@@ -22725,6 +22734,7 @@ addCss(`
         }
         `);
 var NEWYEAR_ON = true;
+var NY_SKY = 'data:image/png;base64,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';
 var nyEnd = 0;
 function nyAvailable() {
 if (NEWYEAR_ON) {
@@ -23661,6 +23671,22 @@ addCss(`
         @keyframes vp-ny-glow { from { opacity: .35; } to { opacity: .75; } }
         @keyframes vp-ny-wish { from { opacity: 0; transform: translateY(18px); letter-spacing: .28em; } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { .vp-ny-show, .vp-ny-show *, .vp-ny-show *::before { animation: none !important; transition: none !important; } }
+        `);
+addCss(`
+        .vp-portal[data-event="newyear"] path[fill="#5cc8ff"] { fill: #e8f4ff; stroke: #e8f4ff; }
+        .vp-portal[data-event="newyear"][data-state="live"] { animation: vpNewyearPulse 2.2s ease-in-out infinite; }
+        @keyframes vpNewyearPulse { 0%, 100% { filter: drop-shadow(0 0 3px rgba(150, 220, 255, .35)); } 50% { filter: drop-shadow(0 0 11px rgba(150, 220, 255, .95)); } }
+        @media (prefers-reduced-motion: reduce) { .vp-portal[data-event="newyear"][data-state="live"] { animation: none; } }
+        html .vp-nav-link.vp-nav-link[data-vp-event="newyear"]::after { content: none !important; display: none !important; }
+        @media (min-width: 1174px) {
+            html .vp-nav-link.vp-nav-link[data-vp-event="newyear"] { position: relative !important; overflow: hidden !important; opacity: 1 !important; padding: 15px 16px !important; color: var(--text-primary, #f5f5f5) !important; border-radius: 18px !important;
+                border: 1px solid rgba(10, 19, 40, .55) !important;
+                background: url(${NY_SKY}) center / cover no-repeat !important;
+                image-rendering: pixelated !important;
+                box-shadow: 0 6px 22px rgba(10, 19, 40, .45) !important; }
+            html .vp-nav-link.vp-nav-link[data-vp-event="newyear"]:hover { filter: brightness(1.1) !important; box-shadow: 0 6px 26px rgba(10, 19, 40, .6) !important; }
+        }
+        @media (min-width: 1174px) { html.vp-on-event section[data-winter-view="full"] { left: calc(var(--sidebar-gap) + var(--sidebar-width) + 24px) !important; } }
         `);
 eventNewYear();
 const MEME_ERR = new Map([
