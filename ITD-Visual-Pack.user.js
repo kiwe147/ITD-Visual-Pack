@@ -3,7 +3,7 @@
 // @name:ru      ИТД X
 // @name:en      ITD X
 // @namespace    http://tampermonkey.net/
-// @version      4.0.4.4
+// @version      4.0.4.5
 // @author       NeuroSFW
 // @description  Подсветка ника + подсветка аватарок + фон + загрузка баннера + стикеры в комментариях + бейдж
 // @match        https://xn--d1ah4a.com/*
@@ -9595,6 +9595,10 @@ console.table(Object.values(accSlots()).map(s => ({ ник: s.username, id: s.id
 console.table(setting('vp_acc_log').map(l => ({ когда: new Date(l.at).toLocaleTimeString(), что: l.text })));
 };
 const CHANGELOG = [
+['4.0.4.5', '28 декабря 2026', [
+['Боковое меню и плитки', 'Переход с зимнего ивента на другие вкладки стал мгновенным, без съезжающих панелей'],
+['Ивенты', 'Кнопка «Ивент» больше не залипает со старым оформлением на ранее открытых вкладках']
+]],
 ['4.0.4.4', '26 декабря 2026', [
 ['Ивенты', 'Кнопка «Ивент» получила новогодний стиль', [
 'Кнопка Ивент получила новогодний стиль',
@@ -20254,14 +20258,12 @@ if (plus.style.left !== left) plus.style.left = left;
 let eventMaskN = 0, evLiveAt = 0, evHref = '';
 function portalEventId(link) {
 const href = link ? (link.getAttribute('href') || '') : '';
+const m = href.match(/^\/event\/([a-z0-9_-]+)/i) || location.pathname.match(/^\/event\/([a-z0-9_-]+)/i);
+if (m) return m[1].toLowerCase();
+const nm = href.match(/^\/(awards|newyear)(\/|$)/) || location.pathname.match(/^\/(awards|newyear)(\/|$)/);
+if (nm) return nm[1];
 const banners = [...document.querySelectorAll('[data-year-recap-banner]')];
 const isRecap = (link && link.hasAttribute('data-recap-portal-link')) || href === '/#recap' || href === '/recap' || location.pathname === '/recap' || location.hash === '#recap';
-const m = !isRecap && (location.pathname.match(/^\/event\/([a-z0-9_-]+)/i) || href.match(/^\/event\/([a-z0-9_-]+)/i));
-if (m) return m[1].toLowerCase();
-if (!isRecap) {
-const nm = location.pathname.match(/^\/(awards|newyear)(\/|$)/) || href.match(/^\/(awards|newyear)(\/|$)/);
-if (nm) return nm[1];
-}
 if (!isRecap && !banners.length) return '';
 let y = '';
 const bc = banners.map(b => [...b.classList].join(' ')).join(' ');
@@ -20274,8 +20276,8 @@ if (am) y = am[1].slice(-2);
 }
 return 'recap' + y;
 }
-onDom(function eventIcon() {
-document.querySelectorAll('a[href^="/event"] img, img[src*="/assets/portal/"]').forEach(img => {
+function eventIcon() {
+document.querySelectorAll('a[href^="/event"] img, a[href^="/newyear"] img, a[href^="/awards"] img, a[href="/#recap"] img, a[href="/recap"] img, img[src*="/assets/portal/"]').forEach(img => {
 const own = [...img.classList].filter(c => !c.startsWith('vp-'));
 let state = own.length > 1 || (/portal/.test(img.src) && !/inactive/.test(img.src)) ? 'live' : 'idle';
 const link = img.closest('a');
@@ -20312,7 +20314,26 @@ if (evId) { if (link.dataset.vpEvent !== evId) link.dataset.vpEvent = evId; }
 else if (link.hasAttribute('data-vp-event')) link.removeAttribute('data-vp-event');
 }
 });
+}
+onDom(eventIcon);
+document.addEventListener('vp-loc', eventIcon);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) eventIcon(); });
+addEventListener('focus', eventIcon);
+{
+let iconRaf = 0;
+const iconWatch = new MutationObserver(ms => {
+if (iconRaf) return;
+for (const m of ms) {
+const t = m.target;
+if (t.nodeType !== 1) continue;
+if (t.matches('a.vp-nav-link, a[href^="/event"], a[href^="/newyear"], a[href^="/awards"], a[href="/#recap"], a[href="/recap"], a[data-recap-portal-link], a[data-vp-event], img[src*="/assets/portal/"], img.vp-portal-img')) {
+iconRaf = requestAnimationFrame(() => { iconRaf = 0; eventIcon(); });
+return;
+}
+}
 });
+iconWatch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['href', 'src', 'data-recap-portal-link'] });
+}
 
 function postTextBlock(body, foot) {
 const kids = [...body.children].filter(c => c !== foot && !c.classList.contains('vp-repost'));
@@ -21387,8 +21408,8 @@ addCss(`
             html.vp-sw [data-vp-sw] { opacity: 0 !important; }
             html.vp-sw .vp-msgs.vp-open, html.vp-sw .vp-gal { animation-duration: 1ms !important; }
             html.vp-sw .vp-msgs, html.vp-sw .vp-gal-card { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-            html.vp-sw-pin aside.${SELECTORS.sidebar} { left: var(--vp-pin-side) !important; }
-            html.vp-sw-pin .vp-rail { left: var(--vp-pin-rail) !important; width: var(--vp-pin-railw) !important; }
+            html.vp-sw-pin-side aside.${SELECTORS.sidebar} { left: var(--vp-pin-side) !important; }
+            html.vp-sw-pin-rail .vp-rail { left: var(--vp-pin-rail) !important; width: var(--vp-pin-railw) !important; }
             .vp-sw-stage { position: fixed; z-index: 3; overflow: hidden; pointer-events: none; contain: layout paint; }
             .vp-sw-ghost { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; will-change: transform; }`);
 const phone = () => innerWidth <= PHONE_MAX;
@@ -21396,6 +21417,7 @@ const enabled = () => setting('tabSlide') && !matchMedia('(prefers-reduced-motio
 && (phone() || matchMedia('(hover: hover) and (pointer: fine)').matches);
 const hrefOf = a => a.getAttribute('href') || '';
 const isRoute = a => /^\/(?!\/)/.test(hrefOf(a));
+const isWinterRoute = h => /^\/newyear(\/|$)/.test(h);
 const curLink = () => F('navLink').find(a => {
 const h = hrefOf(a);
 return isRoute(a) && (h === location.pathname || (h !== '/' && location.pathname.startsWith(h + '/')));
@@ -21532,7 +21554,7 @@ return wrap;
 };
 let pinned = [];
 const unpin = () => {
-document.documentElement.classList.remove('vp-sw-pin');
+document.documentElement.classList.remove('vp-sw-pin-side', 'vp-sw-pin-rail');
 pinned.forEach(e => ['--vp-pin-side', '--vp-pin-rail', '--vp-pin-railw'].forEach(k => e.style.removeProperty(k)));
 pinned = [];
 };
@@ -21636,9 +21658,8 @@ const host = document.querySelector('aside.' + SELECTORS.sidebar);
 const pre = panels();
 if (mode !== 'lead' && scene.kind === 'route') {
 const root = document.documentElement;
-if (pre.side) { pre.side.style.setProperty('--vp-pin-side', pre.sl + 'px'); pinned.push(pre.side); }
-if (pre.rail) { pre.rail.style.setProperty('--vp-pin-rail', pre.rl + 'px'); pre.rail.style.setProperty('--vp-pin-railw', pre.rw + 'px'); pinned.push(pre.rail); }
-root.classList.add('vp-sw-pin');
+if (pre.side) { pre.side.style.setProperty('--vp-pin-side', pre.sl + 'px'); pinned.push(pre.side); root.classList.add('vp-sw-pin-side'); }
+if (pre.rail) { pre.rail.style.setProperty('--vp-pin-rail', pre.rl + 'px'); pre.rail.style.setProperty('--vp-pin-railw', pre.rw + 'px'); pinned.push(pre.rail); root.classList.add('vp-sw-pin-rail'); }
 }
 document.documentElement.classList.add('vp-sw');
 const t0 = performance.now(), path = location.pathname + location.search;
@@ -21650,6 +21671,17 @@ if (ce && !ce.hasAttribute('data-vp-sw')) ce.setAttribute('data-vp-sw', '');
 if (c.phone) return;
 const host = document.querySelector('aside.' + SELECTORS.sidebar), box = host && host.parentElement;
 if (box) for (const s of box.children) if (s !== host && !s.classList.contains('vp-sw-stage') && !s.hasAttribute('data-vp-sw')) s.setAttribute('data-vp-sw', '');
+};
+let pinSide = pre.side;
+const keepPin = () => {
+if (!pinSide) return;
+const now = document.querySelector('aside.' + SELECTORS.sidebar);
+if (now && now !== pinSide) {
+pinSide.style.removeProperty('--vp-pin-side');
+now.style.setProperty('--vp-pin-side', pre.sl + 'px');
+pinned.push(now);
+pinSide = now;
+}
 };
 hideLive();
 if (mode === 'lead') return c;
@@ -21663,6 +21695,7 @@ mo.observe(document.getElementById('root') || document.body, { childList: true, 
 c.mo = mo;
 const tick = () => {
 if (cur !== c) return;
+keepPin();
 hideLive();
 const now = performance.now(), moved = location.pathname + location.search !== path;
 if (c.glide && !c.glided && !document.querySelector('.vp-gal:not(.vp-sw-stage *), .vp-msgs.vp-open:not(.vp-sw-stage *)')) {
@@ -21691,6 +21724,11 @@ const a = e.target.closest && e.target.closest('a[href]');
 if (!a || a.target === '_blank' || !isRoute(a) || !a.closest('nav') || modalUp()) return;
 const s = sceneNow();
 if (!s) return;
+if (s.kind === 'route') {
+let dest = hrefOf(a);
+try { dest = new URL(a.href, location.href).pathname; } catch (e) { }
+if (isWinterRoute(location.pathname) || isWinterRoute(dest)) { end(); return; }
+}
 const links = F('navLink'), to = links.indexOf(a), from = links.indexOf(linkOf(s.kind));
 if (to < 0 || from < 0 || to === from) return;
 start(to < from, s, s.kind !== 'route' && hrefOf(a) === location.pathname ? 'now' : 'wait');
